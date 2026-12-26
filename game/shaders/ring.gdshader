@@ -3,7 +3,7 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shado
 // 魚環: UV = local xy (-1.6..1.6) for the disc; the wall uses UV.x = angle, UV.y = height with is_wall
 uniform float is_wall = 0.0;
 uniform vec3 col_a : source_color = vec3(1.0); uniform vec3 col_b : source_color = vec3(0.8, 0.9, 1.0); uniform vec3 col_edge : source_color = vec3(1.0);
-uniform float gain = 1.0; uniform float dark = 0.0; uniform float sheen = 0.0; uniform float crack = 0.0; uniform float twist = 0.0; uniform float aurora = 0.0; uniform float glitch = 0.0; uniform float void_k = 0.0;
+uniform float gain = 1.0; uniform float dark = 0.0; uniform float sheen = 0.0; uniform float crack = 0.0; uniform float twist = 0.0; uniform float aurora = 0.0; uniform float glitch = 0.0; uniform float void_k = 0.0; uniform float metal = 0.0; uniform float broken = 0.0;
 uniform float stars = 0.0; // 合成星級, 0..3
 uniform float fade = 1.0; uniform float spin = 0.12; uniform float burst = 0.0; uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 float h1(float n) { return fract(sin(n * 91.17) * 43758.5453); }
@@ -26,13 +26,14 @@ void fragment() {
 	vec3 A = col_a, B = col_b;
 	if (glitch > 0.0) { float hs = h1(seg + floor(t * 2.0) * 0.37); A = mix(hue(hs + t * 0.07), vec3(1.0), 0.15); B = hue(hs + 0.45 + t * 0.05); }
 	vec2 nuv = vec2(ang * 5.0, r * 0.7 - t * 0.10); float nz = texture(noise_t, nuv).g; float nz2 = texture(noise_t, vec2(ang * 9.0 + t * 0.05, r * 1.4 - t * 0.21)).b;
+	if (broken > 0.0) { float bs = floor(ang * 17.0); rr += broken * (h1(bs * 1.9) - 0.5) * 0.075 * (0.8 + 0.2 * sin(t * 1.7 + bs)); } // shards drift apart
 	float mixv = 0.5 + 0.5 * sin(ang * 6.2831 * 3.0 + t * 0.6);
 	if (twist > 0.0) mixv = smoothstep(0.25, 0.75, 0.5 + 0.5 * sin(ang * 6.2831 * 10.0 + (r - 1.0) * 34.0 - t * 2.4));
 	if (aurora > 0.0) mixv = smoothstep(0.3, 0.75, texture(noise_t, vec2(ang * 2.0 - t * 0.05, t * 0.03 + r * 0.25)).r + 0.18 * sin(ang * 25.13 + t));
 	vec3 C = mix(A, B, clamp(mixv, 0.0, 1.0) * 0.85); vec3 col = vec3(0.0); float occ = 0.0;
 	if (is_wall > 0.5) {
 		float v = UV.y; float fl = smoothstep(v * 1.0, v * 1.0 + 0.7, nz * 1.25) * pow(1.0 - v, 1.9);
-		float ray = pow(texture(noise_t, vec2(ang * 7.0 - t * 0.03, 0.3)).b, 2.0) * 2.0; col = C * fl * (0.35 + 0.85 * ray) * 0.75 + col_edge * exp(-v * 26.0) * 0.8; occ = dark * exp(-v * 5.0) * 0.8;
+		float ray = pow(texture(noise_t, vec2(ang * 7.0 - t * 0.03, 0.3)).b, 2.0) * 2.0; col = C * fl * (0.35 + 0.85 * ray) * 0.75 * (1.0 + 1.2 * broken) + col_edge * exp(-v * 26.0) * 0.8; col = mix(col, col_edge * (exp(-v * 16.0) * 0.9 + pow(ray, 2.0) * fl * 0.9), metal); occ = dark * exp(-v * 5.0) * 0.8;
 	} else {
 		float aa = max(fwidth(r) * 1.1, 0.0015);
 		float inner = 0.90, outer = 1.12; float band = smoothstep(inner - aa, inner + aa, rr) * (1.0 - smoothstep(outer - aa, outer + aa, rr));
@@ -51,12 +52,18 @@ void fragment() {
 		float body = band * (0.16 + 0.42 * fillv * (0.55 + 0.75 * nz2));
 		vec3 EC = mix(col_edge, vec3(1.0), 0.25 * (1.0 - void_k)); float lines = l1 * 1.15 + l2 * 0.85 + l3 * 0.45 + band * teeth * 0.85 + pl * 0.9;
 		col = C * (body + fl * 0.75 + fi * 0.65 + halo + pa * 0.18) * (1.0 - void_k * 0.92) + mix(C, EC, 0.6) * lines * mix(1.0, 0.75, void_k);
+		if (metal > 0.0) { // 金: facets that catch the light one after another, double rim, four-point glints
+			float fc = ang * 36.0; float fi2 = floor(fc); float row = step(0.5, u); float tilt = h1(fi2 * 1.31 + row * 7.0); float refl = 0.5 + 0.5 * sin(tilt * 6.2831 + (a0 * 2.0 - t * 0.10) * 6.2831 + row * 2.1); vec3 g = mix(vec3(0.16, 0.065, 0.010), vec3(1.0, 0.60, 0.13), smoothstep(0.10, 0.70, refl)); g = mix(g, vec3(1.0, 0.95, 0.72) * 1.35, smoothstep(0.86, 0.99, refl));
+			float seam = max(line(fract(fc) - 0.5, 0.0, 0.0) , max(1.0 - smoothstep(0.0, 0.10, min(fract(fc), 1.0 - fract(fc))), line(u - 0.5, 0.02, w))); g *= 1.0 - 0.55 * seam; float rims = line(rr - 1.150, 0.0065, aa) + line(rr - 0.872, 0.0065, aa); col = mix(col * 0.35, g, band * metal) + vec3(1.0, 0.80, 0.36) * rims * metal; col += mix(vec3(0.35, 0.16, 0.03), vec3(1.0, 0.72, 0.24), 0.5 + 0.5 * sin(lp.x * 60.0 + t)) * pa * 0.55 * metal;
+			for (int i = 0; i < 5; i++) { float ga = (float(i) + h1(float(i))) / 5.0 * 6.2831853 + floor(t * 0.4 + float(i) * 0.2) * 2.4; vec2 q2 = UV - vec2(cos(ga), sin(ga)) * 1.03; float life = pow(sin(fract(t * 0.4 + float(i) * 0.2) * 3.14159), 6.0); float sp = 0.0009 / (abs(q2.x) * abs(q2.y) + 0.0009) * exp(-dot(q2, q2) * 260.0); col += vec3(1.0, 0.95, 0.75) * sp * life * 1.8 * metal; } }
 		if (sheen > 0.0) { float s = pow(max(cos((a0 - t * 0.17) * 6.2831853), 0.0), 26.0) + pow(max(cos((a0 - t * 0.17 + 0.5) * 6.2831853), 0.0), 40.0) * 0.6; col += EC * s * (band * 1.1 + lines * 0.8 + pa * 0.5) * sheen; }
 		if (crack > 0.0) { float cr = texture(noise_t, vec2(ang * 13.0, rr * 2.3)).b; float ck = 1.0 - smoothstep(0.0, 0.03, abs(cr - 0.5)); float pulse = 0.55 + 0.45 * sin(t * 3.0 + ang * 18.85); col += mix(B, vec3(1.0), 0.45) * ck * (band + pa) * crack * 1.7 * pulse; float so = fract(t * 0.45); col += B * line(rr - (0.88 + so * 0.62) - 0.012 * sin(ang * 125.66 + t * 9.0), 0.004, aa) * (1.0 - so) * crack * 0.9; }
+		if (broken > 0.0) { // 蝕紫: gaps between the shards glow, the shell itself is almost black
+			float bf = fract(ang * 17.0); float gap = 1.0 - smoothstep(0.02, 0.055, min(bf, 1.0 - bf)); col = mix(col, vec3(0.020, 0.004, 0.030) * (1.0 + 2.0 * teeth), band * broken * 0.62); col += col_b * (gap * band * 1.7 + line(rr - 1.26 - 0.022 * sin(ang * 6.2831 * 24.0 + t * 7.0) * sin(ang * 6.2831 * 3.0 + t), 0.0045, aa) * 0.95 + line(rr - 0.80 + 0.016 * sin(ang * 6.2831 * 24.0 - t * 6.0), 0.0035, aa) * 0.8) * broken; float cr2 = texture(noise_t, vec2(ang * 17.0, rr * 3.1 + 0.4)).b; col += mix(col_b, vec3(1.0), 0.35) * (1.0 - smoothstep(0.0, 0.035, abs(cr2 - 0.5))) * band * broken * 1.3; }
 		if (void_k > 0.0) { float g = line(rr - inner, 0.006, aa) + line(rr - outer, 0.006, aa) + line(d1, 0.005, aa); col += col_edge * g * 1.4; col += col_edge * pow(nz2, 7.0) * 9.0 * band; }
 		occ = dark * clamp(band + pa + fl * 0.8 + fi * 0.55 + halo * 1.6, 0.0, 1.0);
-		if (stars > 0.5) { // on the front and the back of the band
-			for (int i = 0; i < 3; i++) { if (float(i) >= stars) break; float sa = (float(i) - (stars - 1.0) * 0.5) * 0.36; for (int k = 0; k < 2; k++) { float side = k == 0 ? 1.0 : -1.0; vec2 dir = vec2(sin(sa), cos(sa)) * side; vec2 q = UV - dir * 1.01; vec2 lq = vec2(dot(q, vec2(dir.y, -dir.x)), -dot(q, dir)); float sd = star_sd(lq, 0.155, 0.46); float ed = 1.0 - smoothstep(0.018, 0.018 + aa * 1.5, sd); float fl2 = 1.0 - smoothstep(-aa, aa, sd); float gl = exp(-max(sd, 0.0) * 22.0) * 0.35;
+		if (stars > 0.5) { // spread around the band as on the design sheet: upper left, right, lower left
+			for (int i = 0; i < 3; i++) { if (float(i) >= stars) break; float sa = i == 0 ? 3.75 : (i == 1 ? 1.45 : 5.70); { vec2 dir = vec2(sin(sa), cos(sa)); vec2 q = UV - dir * 1.01; vec2 lq = vec2(dot(q, vec2(dir.y, -dir.x)), -dot(q, dir)); float sd = star_sd(lq, 0.155, 0.46); float ed = 1.0 - smoothstep(0.018, 0.018 + aa * 1.5, sd); float fl2 = 1.0 - smoothstep(-aa, aa, sd); float gl = exp(-max(sd, 0.0) * 22.0) * 0.35;
 				vec3 gold = mix(vec3(1.0, 0.62, 0.10), vec3(1.0, 0.95, 0.62), smoothstep(0.0, -0.07, sd)) * (1.15 + 0.25 * sin(t * 2.6 + float(i) * 1.7)); col = mix(col, vec3(0.05, 0.025, 0.0), ed); col = mix(col, gold, fl2) + vec3(1.0, 0.72, 0.2) * gl * (1.0 - ed); occ = max(occ, ed); } }
 		}
 		if (burst > 0.0) col += C * exp(-pow((rr - 0.95 - burst * 0.6) * 22.0, 2.0)) * (1.0 - burst) * 2.2;

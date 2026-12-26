@@ -103,6 +103,7 @@ func _card(it: Dictionary, w: float, on: bool) -> Button:
 	var nm := Ui.lab(it.name, 26 if w > 185 else 22, Ui.INK if not q else Ui.INK2, true); nm.position = Vector2(0, th + 8); nm.size = Vector2(w, 36); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(nm)
 	if it.get("sub", "") != "": var sl := Ui.lab(it.sub, 22, Ui.INK2); sl.position = Vector2(0, th + 44); sl.size = Vector2(w, 30); sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(sl)
 	if it.get("st", 0) > 0: b.add_child(star_row(it.st, Vector2(w * 0.5, th - 12.0), w * 0.085))
+	if it.get("dim", false): for c in b.get_children(): c.modulate.a = 0.38
 	if it.get("tag", "") != "": var tg := PanelContainer.new(); tg.add_theme_stylebox_override("panel", Ui.box(Ui.RED, Color.TRANSPARENT, 0, 6, 9)); tg.add_child(Ui.lab(it.tag, 19, Ui.PAPER, true)); tg.position = Vector2(8, 8); tg.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(tg)
 	return b
 

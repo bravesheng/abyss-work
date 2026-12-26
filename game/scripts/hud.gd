@@ -4,7 +4,7 @@ signal want(id: String)
 var player: Player
 var world: World
 var locked := false: set = _lock
-var b_fish: RoundBtn; var b_jump: RoundBtn; var b_run: RoundBtn; var b_pause: RoundBtn; var b_bag: RoundBtn; var b_dive: RoundBtn; var b_sub: RoundBtn
+var b_fish: RoundBtn; var b_jump: RoundBtn; var b_run: RoundBtn; var b_pause: RoundBtn; var b_bag: RoundBtn; var b_dive: RoundBtn; var b_sub: RoundBtn; var b_home: RoundBtn; var _home := 0.0; var clock: Control; var _ck := ""
 var btns: Array[RoundBtn] = []
 var pill: PanelContainer; var pill_l: Label; var ctx := {}
 var tug: ColorRect; var tug_box: Control; var tug_fish: Label; var tug_hint: Label
@@ -20,7 +20,7 @@ func setup(p: Player, w: World) -> void:
 	player = p; world = w; Ui.full(self); mouse_filter = Control.MOUSE_FILTER_IGNORE; process_mode = Node.PROCESS_MODE_ALWAYS
 	edge = ColorRect.new(); edge.material = Mats.make("ui_edge"); edge.mouse_filter = Control.MOUSE_FILTER_IGNORE; edge.visible = false; Ui.full(edge); add_child(edge)
 	_pad = Control.new(); _pad.mouse_filter = Control.MOUSE_FILTER_IGNORE; Ui.full(_pad); add_child(_pad); _pad.draw.connect(_draw_pad)
-	b_fish = _b("釣", 132); b_jump = _b("跳", 88); b_run = _b("跑", 88); b_pause = _b("", 62); b_bag = _b("背包", 62, 30); b_dive = _b("潛", 88); b_sub = _b("艇", 88); b_dive.visible = false; b_sub.visible = false
+	b_fish = _b("釣", 132); b_jump = _b("跳", 88); b_run = _b("跑", 88); b_pause = _b("", 62); b_bag = _b("背包", 62, 30); b_dive = _b("潛", 88); b_sub = _b("艇", 88); b_dive.visible = false; b_sub.visible = false; b_home = _b("回島", 62, 30); b_home.visible = false; clock = _canvas(_draw_clock)
 	cross = _canvas(_draw_cross); gauge = _canvas(_draw_gauge)
 	chart = ColorRect.new(); chart.size = Vector2(236, 236); chart.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(chart)
 	var ct := TextureRect.new(); ct.texture = Fx.soft("dot"); ct.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ct.size = chart.size; ct.material = Mats.make("ui_chart", {height_tex = Sea.tex}); ct.mouse_filter = Control.MOUSE_FILTER_IGNORE; ct.name = "T"; chart.color = Color.TRANSPARENT; chart.add_child(ct)
@@ -37,7 +37,7 @@ func setup(p: Player, w: World) -> void:
 func _b(t: String, r: float, fs := 0) -> RoundBtn: var b := RoundBtn.new(t, r, fs); add_child(b); btns.append(b); return b
 func _canvas(f: Callable) -> Control: var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; Ui.full(c); c.draw.connect(f); add_child(c); return c
 func _place() -> void:
-	var v := size; b_fish.at(Vector2(v.x - 335, v.y - 215)); b_jump.at(Vector2(v.x - 125, v.y - 165)); b_run.at(Vector2(v.x - 150, v.y - 372)); b_pause.at(Vector2(v.x - 92, 92)); b_bag.at(Vector2(v.x - 238, 92))
+	var v := size; b_fish.at(Vector2(v.x - 335, v.y - 215)); b_jump.at(Vector2(v.x - 125, v.y - 165)); b_run.at(Vector2(v.x - 150, v.y - 372)); b_pause.at(Vector2(v.x - 92, 92)); b_bag.at(Vector2(v.x - 238, 92)); b_home.at(Vector2(v.x - 384, 92))
 	chart.position = Vector2(28, 28); money.position = Vector2(284, 78); depth.position = Vector2(286, 140); buff.position = Vector2(286, 224); tug_box.position = Vector2(v.x * 0.5, v.y - 105); (edge.material as ShaderMaterial).set_shader_parameter("aspect", v.x / v.y); tip.size = Vector2(v.x, 50); tip.position = Vector2(0, v.y - 120)
 func _texts() -> void:
 	lv.queue_redraw(); money.text = "%d 元" % Game.s.money; var t := Game.step_text(); if t != step.text: step.text = t
@@ -56,9 +56,12 @@ func alert(on: bool) -> void: bite = on; edge.visible = on; bang.visible = on; b
 func pop(t: String) -> void:
 	var l := Ui.shade(Ui.lab(t, 76, Color("#ffe27a"), true), 16); l.size = Vector2(500, 100); l.pivot_offset = l.size * 0.5; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.position = Vector2(size.x * 0.5 - 250 + randf_range(-140, 140), size.y * 0.60); l.scale = Vector2.ONE * 0.4; add_child(l)
 	var tw := create_tween(); tw.tween_property(l, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_property(l, "position:y", l.position.y - 90.0, 0.5); tw.parallel().tween_property(l, "modulate:a", 0.0, 0.5); tw.tween_callback(l.queue_free)
+var _ban: Array[Label] = []
 func banner(t: String, sub: String) -> void:
+	for l in _ban: if is_instance_valid(l): l.queue_free() # one at a time
+	_ban.clear()
 	var a := Ui.shade(Ui.lab(t, 88, Color.WHITE, true), 16); var b := Ui.shade(Ui.lab(sub, 38, Ui.FOAM), 10); var y := size.y * 0.30
-	for l: Label in [a, b]: l.size = Vector2(size.x, 110); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.position = Vector2(0, y); y += 118.0; l.modulate.a = 0.0; add_child(l); var tw := create_tween(); tw.tween_property(l, "modulate:a", 1.0, 0.6); tw.tween_interval(2.4); tw.tween_property(l, "modulate:a", 0.0, 0.9); tw.tween_callback(l.queue_free)
+	for l: Label in [a, b]: l.size = Vector2(size.x, 110); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.position = Vector2(0, y); y += 118.0; l.modulate.a = 0.0; add_child(l); _ban.append(l); var tw := l.create_tween(); tw.tween_property(l, "modulate:a", 1.0, 0.6); tw.tween_interval(2.4); tw.tween_property(l, "modulate:a", 0.0, 0.9); tw.tween_callback(l.queue_free)
 func ink() -> void: ## 複眼烏賊: the cloud settles into a face right in front of you
 	var k := size.y * 0.95; var q := Ui.tex("res://assets/textures/ink_face.png", Vector2.ZERO); q.size = Vector2.ONE * k; q.pivot_offset = q.size * 0.5; q.position = size * 0.5 - q.size * 0.5 + Vector2(randf_range(-0.18, 0.18) * size.x, -size.y * 0.04); q.modulate = Color(0.0, 0.0, 0.015, 0.0); q.scale = Vector2.ONE * 0.35; q.rotation = randf_range(-0.12, 0.12); add_child(q); move_child(q, 1); Sfx.play("ink", 0.8)
 	var hz := Ui.tex("res://assets/textures/ink_face.png", Vector2.ZERO, TextureRect.STRETCH_SCALE); hz.texture = Fx.soft("dot"); hz.size = q.size * 1.9; hz.position = -q.size * 0.45; hz.show_behind_parent = true; hz.modulate = Color(1, 1, 1, 0.0); q.self_modulate = q.modulate; q.modulate = Color(1, 1, 1, 0.0); q.self_modulate.a = 1.0; hz.self_modulate = Color(0.42, 0.38, 0.54, 0.85); hz.modulate.a = 1.0; q.add_child(hz)
@@ -109,6 +112,9 @@ func _up(i: int, p: Vector2) -> void:
 		if b == b_run and player.dive == null: player.run = not player.run; Sfx.play("click")
 		elif b == b_dive: Sfx.play("click"); want.emit("dive")
 		elif b == b_sub: Sfx.play("click"); want.emit("sub")
+		elif b == b_home: # asked twice, it sits next to the bag
+			Sfx.play("click"); if _home > 0.0: _home = 0.0; want.emit("home")
+			else: _home = 4.0; Game.toast.emit("再按一次「回島」，直接回到小島碼頭", "info")
 		elif b == b_pause: Sfx.play("click"); want.emit("pause")
 		elif b == b_bag: Sfx.play("click"); want.emit("bag")
 func _fish_btn() -> void:
@@ -137,6 +143,8 @@ func _process(dt: float) -> void:
 	_name(b_fish, "叉" if dv else "釣"); _name(b_jump, "浮" if dv else "跳"); _name(b_run, "潛" if dv else "跑"); b_jump.visible = idle and (dv != null or not player.aboard); b_run.visible = b_jump.visible; b_run.on = 1.0 if player.run and dv == null else 0.0
 	var spot := player.can_dive(); b_dive.visible = spot; b_sub.visible = spot and player.aboard and not Game.s.subs.is_empty()
 	if spot: b_dive.at(b_run.center() if player.aboard else Vector2(size.x - 566, size.y - 150)); b_sub.at(b_jump.center()); b_dive.modulate.a = 1.0 if player.dive_ok(-1) == "" else 0.5; b_sub.modulate.a = 1.0 if player.dive_ok(0) == "" else 0.5
+	_home = maxf(0.0, _home - dt); b_home.visible = idle and player.away(); b_home.glow = 1.0 if _home > 0.0 else 0.0; if not b_home.visible: _home = 0.0
+	var ck := Game.clock_text(); clock.visible = idle; if ck != _ck: _ck = ck; clock.queue_redraw()
 	var can: bool = dv.armed() if dv else (player.aboard and Game.s.rod >= 0 and player.boat != null and Sea.depth(player.boat.position.x, player.boat.position.z) >= Fishing.MIN_DEPTH); b_fish.modulate.a = lerpf(b_fish.modulate.a, 1.0 if can or not idle else 0.55, 1.0 - exp(-dt * 8.0)); if dv: b_fish.glow = 1.0 if idle and not dv.aim.is_empty() else 0.0
 	elif not bite: b_fish.glow = 0.0
 	depth.text = _place_text(dv); buff.text = "%s　%d:%02d" % [Game.s.buff.name, int(Game.s.buff.left) / 60, int(Game.s.buff.left) % 60] if not Game.s.buff.is_empty() else ""; money.visible = idle; depth.visible = idle; buff.visible = idle
@@ -150,12 +158,20 @@ func _process(dt: float) -> void:
 	var pp := player.global_position; var far := smoothstep(300.0, 1300.0, Vector2(pp.x, pp.z).length()); var want_z := 230.0 if dv else (lerpf(340.0, 900.0, far) if player.aboard else 170.0); var z: float = lerpf(marks.get_meta("z", want_z), want_z, 1.0 - exp(-dt * 2.0)); marks.set_meta("z", z); var cm: ShaderMaterial = chart.get_node("T").material; cm.set_shader_parameter("center", Vector2(pp.x, pp.z)); cm.set_shader_parameter("span", z); chart.visible = idle; marks.queue_redraw(); _pad.queue_redraw()
 func _place_text(dv: Dive) -> String:
 	if dv: return "%s　海底 %d 公尺" % [Db.LAYERS[Db.layer_of(dv.depth())].short, int(-Sea.floor_y(dv.pos.x, dv.pos.z))]
-	if not player.aboard: return "近海區小島"
+	if not player.aboard: return "小島渡劫臺" if player.near(World.ALTAR, 5.0) else "近海區小島"
 	return "%s　水深 %d 公尺" % [Db.LAYERS[world.layer].short, int(Sea.depth(player.global_position.x, player.global_position.z))] + ("\n離岸太遠，航速剩 %d%%" % int(player.boat.pace * 100.0) if player.boat.pace < 0.97 else "")
 func _draw_lv() -> void: ## 人物等級
 	var t := "LV %d" % Game.s.lv; var k := clampf(Game.s.xp / float(Db.xp_need(Game.s.lv)), 0.0, 1.0); var w := Ui.bold().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x; var x := 286.0 + w + 18.0
 	lv.draw_string_outline(Ui.bold(), Vector2(286, 66), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, 9, Color(0, 0.07, 0.11, 0.75)); lv.draw_string(Ui.bold(), Vector2(286, 66), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color("#a8f4ff"))
 	lv.draw_style_box(Ui.box(Color(0.01, 0.08, 0.12, 0.72), Color(0.85, 0.96, 1.0, 0.75), 2, 9, 0), Rect2(x, 44, 210, 18)); if k > 0.03: lv.draw_style_box(Ui.box(Color("#5fe0f2"), Color.TRANSPARENT, 0, 6, 0), Rect2(x + 4, 48, 202.0 * k, 10))
+func _draw_clock() -> void: ## sun or moon with the time of day, under the chart
+	var h: float = Game.s.clock; var c := Vector2(62, 300); var o := Color(0, 0.07, 0.11, 0.75); clock.draw_style_box(Ui.box(Color(0.01, 0.08, 0.12, 0.62), Color(0.85, 0.96, 1.0, 0.45), 2, 26, 0), Rect2(30, 274, 232, 52))
+	if h >= 5.0 and h < 19.0:
+		var k := Color("#ffd45a") if h >= 7.0 and h < 17.5 else Color("#ff9a4a"); clock.draw_circle(c, 10.0, k, true, -1, true); for i in 8: var d := Vector2.from_angle(i * PI * 0.25); clock.draw_line(c + d * 13.5, c + d * 18.5, k, 3.0, true)
+	else:
+		clock.draw_circle(c, 14.5, Color("#dfe9ff"), true, -1, true)
+		for q: Array in [[Vector2(-5, -3), 3.2], [Vector2(3, 5), 2.5], [Vector2(4, -5), 1.8]]: clock.draw_circle(c + q[0], q[1], Color("#a9b8d8"), true, -1, true)
+	clock.draw_string_outline(Ui.bold(), Vector2(92, 310), _ck, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, 7, o); clock.draw_string(Ui.bold(), Vector2(92, 310), _ck, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Ui.FOAM)
 func _draw_gauge() -> void: ## 水壓: how deep we are against what the body or the hull can take
 	var dv := player.dive; if dv == null or dv.state != "idle": return
 	var w := 520.0; var x := size.x * 0.5 - w * 0.5 + 50.0; var y := 62.0; var u := clampf(dv.depth() / (dv.limit * 1.25), 0.0, 1.0); var over: bool = dv.depth() > dv.limit; var c := Color("#5fe0f2") if not over else Color("#ff5a3c"); var o := Color(0, 0.07, 0.11, 0.8)
@@ -182,5 +198,6 @@ func _draw_marks() -> void:
 		for s: Dictionary in player.fishing.shoals: var q: Vector2 = put.call(s.node.position); if q.length() < rad - 1.0: marks.draw_circle(c + q, 5.0, Color("#ffe27a"), true, -1, true)
 	for b in world.buoys: var q: Vector2 = put.call(b.position); if q.length() < rad - 1.0: marks.draw_circle(c + q, 5.0, Ui.RED, true, -1, true)
 	var h: Vector2 = c + put.call(Vector3(0, 0, World.DOCK_Z + 8.0)); marks.draw_circle(h, 11.0, Ui.PAPER, true, -1, true); marks.draw_circle(h, 11.0, Ui.INK, false, 2.5, true); marks.draw_rect(Rect2(h - Vector2(4, 4), Vector2(8, 8)), Ui.INK)
+	var al: Vector2 = put.call(World.ALTAR); if al.length() < rad - 1.0: al += c; marks.draw_colored_polygon(PackedVector2Array([al + Vector2(0, -10), al + Vector2(8, 0), al + Vector2(0, 10), al + Vector2(-8, 0)]), Color("#7feaff")); marks.draw_polyline(PackedVector2Array([al + Vector2(0, -10), al + Vector2(8, 0), al + Vector2(0, 10), al + Vector2(-8, 0), al + Vector2(0, -10)]), Ui.INK, 2.5, true)
 	if player.boat and (not player.aboard or player.dive): var q: Vector2 = c + put.call(player.boat.position); marks.draw_circle(q, 6.0, Ui.AQUA, true, -1, true); marks.draw_circle(q, 6.0, Ui.PAPER, false, 2.0, true)
 	var a := player.dive._face if player.dive else (player.boat.yaw if player.aboard else player.face); var f := Vector2(-sin(a), -cos(a)); var s := Vector2(-f.y, f.x); var tri := PackedVector2Array([c + f * 17.0, c - f * 11.0 + s * 11.0, c - f * 5.0, c - f * 11.0 - s * 11.0]); marks.draw_colored_polygon(tri, Color("#ff5a3c")); tri.append(tri[0]); marks.draw_polyline(tri, Color.WHITE, 2.5, true)

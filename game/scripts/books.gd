@@ -11,7 +11,7 @@ static func fish_items() -> Array:
 	return out
 static func ring_items() -> Array:
 	var out := []; var a: Array = Game.s.rings.duplicate(); a.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: var ex: bool = x.id in Game.s.equip; var ey: bool = y.id in Game.s.equip; var kx: int = x.g * 10 + x.st; var ky: int = y.g * 10 + y.st; return ex if ex != ey else (kx > ky if kx != ky else x.id > y.id))
-	for r: Dictionary in a: out.append({key = r.id, r = r, name = Db.RINGS[r.g - 1].name, sub = "%s +%.1f%%" % [Db.STATS[Db.FISH[r.sp].stat].name, Db.ring_value(r)], ring = r.g, st = r.st, tag = "裝備中" if r.id in Game.s.equip else ""})
+	for r: Dictionary in a: out.append({key = r.id, r = r, name = Db.RINGS[r.g - 1].name, sub = "%s +%.1f%%" % [Db.STATS[Db.FISH[r.sp].stat].name, Db.ring_value(r)], ring = r.g, st = r.st, tag = "裝備中" if r.id in Game.s.equip else ("" if Game.can_wear(r) else "要 LV %d" % Db.ring_lv(r.g))})
 	return out
 static func gear_lines(kind: String, i: int) -> Array:
 	var d: Dictionary = Db.table(kind)[i]
@@ -19,26 +19,33 @@ static func gear_lines(kind: String, i: int) -> Array:
 		"rod": return [d.desc, "拉力 ×%.2f" % d.power]
 		"boat": return [d.desc, "航速 %.0f 節，離島 %d 公尺內可以全速航行" % [d.speed * 1.94, int(d.range)]]
 		"sub": return [d.desc, "耐壓 %d 公尺　航速 %.0f 節\n機械魚叉 ×%.2f　射程 %d 公尺" % [int(d.depth), d.speed * 1.94, d.power, int(d.reach)]]
+		"fruit": return [d.desc, "抗雷 %d　渡劫前吃下" % d.ward]
 		"spear": return [d.desc, "拉力 ×%.2f　射程 %d 公尺" % [d.power, int(d.reach)]]
 	return [d.desc]
 static func gear_model(kind: String, i: int) -> String: return "mask" if kind == "gear" else "%s%d" % [kind, i + 1]
 static func gear_thumb(kind: String, i: int) -> String: return "res://assets/ui/th_%s.png" % gear_model(kind, i)
-const KINDS := {rod = "魚竿", boat = "船隻", sub = "潛水艇", spear = "魚叉", gear = "潛水"}
+static func short(n: String) -> String: return n.replace("渡劫果", "").strip_edges()
+static func lock(r: Dictionary) -> String: return "" if Game.can_wear(r) else "要 LV %d 才能穿戴，你現在 LV %d。" % [Db.ring_lv(r.g), Game.s.lv]
+const KINDS := {fruit = "渡劫果", rod = "魚竿", boat = "船隻", sub = "潛水艇", spear = "魚叉", gear = "潛水"}
 
 class Shop extends Book:
-	func _init() -> void: title = "商人的攤位"; tabs = [["rod", "魚竿"], ["boat", "船隻"], ["dive", "潛水"], ["sub", "潛水艇"], ["fish", "賣魚"], ["ring", "賣魚環"]]; cols = 3
+	func _init() -> void: title = "商人的攤位"; tabs = [["rod", "魚竿"], ["boat", "船隻"], ["dive", "潛水"], ["sub", "潛水艇"], ["fruit", "渡劫果"], ["fish", "賣魚"], ["ring", "賣魚環"]]; cols = 3
 	func owned(k: String, i: int) -> bool: return Game.s.gear.has(Db.GEAR[i].id) if k == "gear" else i in Game.s[k + "s"]
 	func items() -> Array:
 		var k: String = tabs[tab][0]
 		if k == "fish": return Books.fish_items().map(func(d: Dictionary) -> Dictionary: d.sub = "%d 元" % Game.fish_total(d.f); return d)
 		if k == "ring": return Books.ring_items().map(func(d: Dictionary) -> Dictionary: d.sub = "%d 元" % Db.ring_price(d.r); return d)
 		var out := []
+		if k == "fruit":
+			for i in Db.FRUITS.size(): var n: int = Game.s.stock[i]; out.append({key = "f%d" % i, k = k, i = i, name = Books.short(Db.FRUITS[i].name), sub = "%d 元" % Db.FRUITS[i].price if n > 0 else "今天沒貨", thumb = Books.gear_thumb(k, i), tag = "剩 %d" % n if n > 0 else "", dim = n < 1})
+			return out
 		for kd: String in (["gear", "spear"] if k == "dive" else [k]):
 			var T := Db.table(kd)
 			for i in T.size(): out.append({key = "%s%d" % [kd, i], k = kd, i = i, name = T[i].name, sub = "已持有" if owned(kd, i) else "%d 元" % T[i].price, thumb = Books.gear_thumb(kd, i), tag = "使用中" if kd != "gear" and Game.s[kd] == i else ""})
 		return out
 	func empty_text() -> String: return "背包裡沒有魚可以賣，先出海釣幾隻吧" if tabs[tab][0] == "fish" else "還沒有剝離下來的魚環"
 	func foot() -> Dictionary:
+		if tabs[tab][0] == "fruit": return {text = "越高級的渡劫果越貴，也越難碰到。\n每天清晨 6 點換一批貨，現在是%s。" % Game.clock_text()}
 		if tabs[tab][0] != "fish": return {}
 		var a: Array = Game.s.fish.filter(func(f: Dictionary) -> bool: return not f.ring); if a.size() < 2: return {}
 		var n := 0
@@ -54,6 +61,9 @@ class Shop extends Book:
 			var ac := [["賣出　%d 元" % Game.fish_total(f), "red", func() -> void: Game.sell_fish(f)]]; if f.ring: ac.append(["剝離魚環", "line", func() -> void: Sfx.play("peel"); Game.peel(f)])
 			return {show = func(s: Showcase) -> void: s.fish(f.sp, f.g if f.ring else 0), sig = str(f.ring), name = Db.FISH[f.sp].name, sub = "%.1f 公分" % f.cm, lines = ls, acts = ac}
 		if k == "ring": var r: Dictionary = it.r; return {show = func(s: Showcase) -> void: s.rings(r.g, r.st), name = Db.ring_label(r), sub = "裝備後%s +%.1f%%" % [Db.STATS[Db.FISH[r.sp].stat].name, Db.ring_value(r)], stamp = it.tag, lines = [Db.RINGS[r.g - 1].desc], acts = [["賣出　%d 元" % Db.ring_price(r), "red", func() -> void: Game.sell_ring(r)]]}
+		if k == "fruit":
+			var j: int = it.i; var F: Dictionary = Db.FRUITS[j]; var n: int = Game.s.stock[j]
+			return {show = func(s: Showcase) -> void: s.model("fruit%d" % (j + 1)), name = F.name, sub = "第 %d 級　抗雷 %d" % [j + 1, F.ward], lines = [F.desc, "今天還有 %d 顆，你有 %d 顆。" % [n, Game.s.fruits[j]] if n > 0 else "今天沒有這種渡劫果，明天清晨再來看看。你有 %d 顆。" % Game.s.fruits[j]], acts = [["購買　%d 元" % F.price if n > 0 else "今天沒貨", "red", func() -> void: Game.buy("fruit", j), n < 1]]}
 		k = it.k; var i: int = it.i; var T: Dictionary = Db.table(k)[i]; var own := owned(k, i); var use: bool = k != "gear" and Game.s[k] == i; var ac: Array
 		if not own: ac = [["購買　%d 元" % T.price, "red", func() -> void: Game.buy(k, i)]]
 		elif k == "gear" or use: ac = [["使用中" if use else "已配戴", "line", null, true]]
@@ -61,21 +71,23 @@ class Shop extends Book:
 		return {show = func(s: Showcase) -> void: s.model(Books.gear_model(k, i)), name = T.name, sub = "", lines = Books.gear_lines(k, i), acts = ac}
 
 class Bag extends Book:
-	func _init() -> void: title = "背包"; tabs = [["fish", "魚"], ["ring", "魚環"], ["gear", "裝備"]]; cols = 3
+	func _init() -> void: title = "背包"; tabs = [["fish", "魚"], ["ring", "魚環"], ["gear", "裝備"], ["fruit", "渡劫果"]]; cols = 3
 	func items() -> Array:
 		match tabs[tab][0]:
 			"fish": return Books.fish_items()
 			"ring": return Books.ring_items()
+			"fruit": return Books.fruit_items()
 		var out := []
 		for k: String in ["rod", "boat", "spear", "sub"]:
 			for i: int in Game.s[k + "s"]: out.append({key = "%s%d" % [k, i], k = k, i = i, name = Db.table(k)[i].name, sub = Books.KINDS[k], thumb = Books.gear_thumb(k, i), tag = "使用中" if Game.s[k] == i else ""})
 		if Game.s.gear.has("mask"): out.append({key = "mask", k = "gear", i = 0, name = "潛水鏡", sub = "潛水", thumb = "res://assets/ui/th_mask.png", tag = "使用中"})
 		return out
-	func empty_text() -> String: return ["還沒有釣到魚", "把釣到的魚按「剝離」，魚環就會收在這裡", "還沒有裝備，去跟商人買吧"][tab]
+	func empty_text() -> String: return ["還沒有釣到魚", "把釣到的魚按「剝離」，魚環就會收在這裡", "還沒有裝備，去跟商人買吧", "還沒有渡劫果，商人的攤位買得到"][tab]
 	func foot() -> Dictionary:
 		var n := Db.STATS.keys().filter(func(k: String) -> bool: return Game.stat(k) > 0.0).size(); var b: Dictionary = Game.s.buff; var t := "魚環 %d／%d" % [Game.equipped().size(), Db.EQUIP_MAX]
 		if not b.is_empty(): t += "　%s 剩 %d:%02d" % [b.name, int(b.left) / 60, int(b.left) % 60]
 		t += ("\n" if n > 2 or not b.is_empty() or tab == 1 else "　") + Books.stat_line()
+		if tab == 3: return {text = "渡劫果要帶到小島最高處的渡劫臺，在渡劫前吃下。"}
 		if tab == 2: return {text = "LV %d　經驗 %d／%d　力氣 +%d%%\n下潛耐壓 %d 公尺　最深紀錄 %d 公尺" % [Game.s.lv, Game.s.xp, Db.xp_need(Game.s.lv), int(round(Game.strength() * 100.0 - 100.0)), int(Game.tolerance()), int(Game.s.deepest)]}
 		if tab != 1: return {text = t}
 		var spare: bool = Game.s.rings.any(func(r: Dictionary) -> bool: return r.id not in Game.s.equip and Game.can_merge(r) and Game.same_rings(r).filter(func(x: Dictionary) -> bool: return x.id not in Game.s.equip).size() >= 3)
@@ -88,8 +100,9 @@ class Bag extends Book:
 			"ring":
 				var r: Dictionary = it.r; var on: bool = r.id in Game.s.equip; var S: Dictionary = Db.STATS[Db.FISH[r.sp].stat]
 				var n := Game.same_rings(r).size(); var up: bool = r.st >= Db.STAR_MAX; var top: bool = up and r.g >= Db.RINGS.size(); var nx := "已經是最高等級了。" if top else "同級同星 %d／3 個，可合成「%s」。" % [mini(n, 3), Db.ring_name(r.g + 1 if up else r.g, 0 if up else r.st + 1)]
-				return {show = func(s: Showcase) -> void: s.rings(r.g, r.st), name = Db.ring_label(r), sub = "第 %d 級　%s +%.1f%%" % [r.g, S.name, Db.ring_value(r)], stamp = it.tag, lines = [S.desc + "。" + nx, Db.RINGS[r.g - 1].desc], acts = [["卸下", "line", _eq.bind(r.id)] if on else ["裝備", "aqua", _eq.bind(r.id)], ["合成", "red", _merge.bind(r), not Game.can_merge(r)]]}
-		var k: String = it.k; var i: int = it.i; var use: bool = k == "gear" or Game.s[k] == i
+				return {show = func(s: Showcase) -> void: s.rings(r.g, r.st), name = Db.ring_label(r), sub = "第 %d 級　%s +%.1f%%" % [r.g, S.name, Db.ring_value(r)], stamp = it.tag, lines = [S.desc + "。" + nx, Db.RINGS[r.g - 1].desc if Game.can_wear(r) else Books.lock(r) + "想現在就戴，帶渡劫果到島頂的渡劫臺提前渡劫。"], acts = [["卸下", "line", _eq.bind(r.id)] if on else ["裝備" if Game.can_wear(r) else "要 LV %d" % Db.ring_lv(r.g), "aqua", _eq.bind(r.id), not Game.can_wear(r)], ["合成", "red", _merge.bind(r), not Game.can_merge(r)]]}
+		var k: String = it.k; var i: int = it.i; if k == "fruit": return {show = func(s: Showcase) -> void: s.model(Books.gear_model(k, i)), name = Db.FRUITS[i].name, sub = "第 %d 級　抗雷 %d　有 %d 顆" % [i + 1, Db.FRUITS[i].ward, Game.s.fruits[i]], lines = [Db.FRUITS[i].desc]}
+		var use: bool = k == "gear" or Game.s[k] == i
 		return {show = func(s: Showcase) -> void: s.model(Books.gear_model(k, i)), name = it.name, sub = it.sub, lines = Books.gear_lines(k, i), acts = [["使用中", "line", null, true]] if use else [["換成這個", "aqua", func() -> void: Game.s[k] = i; Game.changed.emit(); Game.save_game()]]}
 	func _merge(r: Dictionary) -> void:
 		var n := Game.merge_rings(r); if n.is_empty(): return
@@ -108,6 +121,40 @@ class Bag extends Book:
 	func _eq(id: int) -> void:
 		if Game.toggle_equip(id): Sfx.play("equip" if id in Game.s.equip else "click"); Game.save_game()
 
+static func fruit_items() -> Array:
+	var out := []
+	for i in Db.FRUITS.size(): if Game.s.fruits[i] > 0: out.append({key = "f%d" % i, k = "fruit", i = i, name = Books.short(Db.FRUITS[i].name), sub = "抗雷 %d" % Db.FRUITS[i].ward, thumb = Books.gear_thumb("fruit", i), tag = "%d 顆" % Game.s.fruits[i]})
+	return out
+
+## 渡劫臺: pick the ring to force on, then the fruit to eat
+class Altar extends Book:
+	signal begin(ring_id: int, fruit: int)
+	var rid := -1
+	var sure := false
+	func _init() -> void: title = "渡劫臺"; tabs = [["ring", "選魚環"], ["fruit", "選渡劫果"]]; cols = 3
+	func go(i: int) -> void:
+		var r := _ring(); if r.is_empty(): i = 0
+		else: rid = r.id
+		sure = false; super.go(i); if i == 0 and rid >= 0: pick(rid)
+	func pick(k: Variant) -> void:
+		sure = false; if tab == 0: rid = int(k)
+		super.pick(k)
+	func _ring() -> Dictionary:
+		if Game.trial_rings().is_empty(): return {}
+		var r := Game.ring(rid); return r if not r.is_empty() and not Game.can_wear(r) else Books.ring_items().filter(func(d: Dictionary) -> bool: return not Game.can_wear(d.r)).front().r
+	func items() -> Array: return Books.fruit_items() if tab == 1 else Books.ring_items().filter(func(d: Dictionary) -> bool: return not Game.can_wear(d.r))
+	func empty_text() -> String: return "還沒有渡劫果。\n先去跟商人買一顆，再上來渡劫。" if tab == 1 else "現在沒有需要提前渡劫的魚環。\n\nLV 夠的魚環，直接在背包裝備就好；LV 還不夠又想先戴的，才要在這裡渡劫。"
+	func foot() -> Dictionary: var r := _ring(); return {} if r.is_empty() else {text = "你現在 LV %d。要渡劫的魚環：%s（要 LV %d）" % [Game.s.lv, Db.ring_label(r), Db.ring_lv(r.g)] if tab == 1 else "選一個 LV 還不夠、但想現在就戴上的魚環。"}
+	func detail(it: Dictionary) -> Dictionary:
+		if tab == 0:
+			var r: Dictionary = it.r; var need := Db.ring_lv(r.g); var lv: int = Game.s.lv
+			return {show = func(s: Showcase) -> void: s.rings(r.g, r.st), name = Db.ring_label(r), sub = "要 LV %d，你現在 LV %d　雷劫強度 %d" % [need, lv, int(ceil(Db.storm(r.g, lv)))], lines = ["成功：LV %d + %d + %d = LV %d，魚環直接戴上。" % [lv, need, need - lv, lv + Db.trial_gain(r.g, lv)], "失敗：身上的魚環連同這一個，隨機剝離一半，拿不回來。"], acts = [["下一步：選渡劫果", "aqua", func() -> void: rid = r.id; go(1)]]}
+		var r := _ring(); var i: int = it.i; var F: Dictionary = Db.FRUITS[i]; var o := Trial.odds(r.g, Game.s.lv, i)
+		return {show = func(s: Showcase) -> void: s.model("fruit%d" % (i + 1)), name = F.name, sub = "雷劫強度 %d　抗雷 %d　共 %d 道雷" % [int(ceil(Db.storm(r.g, Game.s.lv))), F.ward, Db.bolts(r.g, Game.s.lv)], lines = ["把握：%s。" % o[0], "失敗會失去身上一半的魚環。真的要現在渡劫嗎？" if sure else "雷落下的瞬間點一下螢幕，可以擋掉大部分的傷害。"], acts = [["吃下，開始渡劫" if not sure else "確定，開始渡劫", "aqua" if not sure else "red", _eat.bind(r.id, i)]]}
+	func _eat(id: int, i: int) -> void:
+		if not sure: sure = true; Sfx.play("rumble", 0.6); refresh(); return
+		begin.emit(id, i)
+
 class Cook extends Book:
 	func _init() -> void: title = "營火料理"; tabs = [["fish", "魚"]]; cols = 4
 	func items() -> Array: return Books.fish_items().map(func(d: Dictionary) -> Dictionary: d.sub = Db.FISH[d.f.sp].dish; return d)
@@ -123,7 +170,7 @@ class Cook extends Book:
 
 ## 圖鑑: only collected things can be read, everything else is just "?" (設計稿 page 3)
 class Codex extends Book:
-	func _init() -> void: title = "圖鑑"; tabs = [["ring", "魚環"], ["fish", "魚"], ["rod", "釣竿"], ["boat", "船隻"], ["spear", "潛水"], ["sub", "潛水艇"]]; cols = 4
+	func _init() -> void: title = "圖鑑"; tabs = [["ring", "魚環"], ["fish", "魚"], ["rod", "釣竿"], ["boat", "船隻"], ["spear", "潛水"], ["sub", "潛水艇"], ["fruit", "渡劫果"]]; cols = 4
 	func has(k: String, i: Variant) -> bool: return Game.codex[k].has(str(i))
 	func items() -> Array:
 		var out := []; var k: String = tabs[tab][0]
@@ -133,7 +180,7 @@ class Codex extends Book:
 			_:
 				if k == "spear": out.append({key = "mask", k = "gear", i = 0, name = Db.GEAR[0].name, thumb = Books.gear_thumb("gear", 0), q = not has("gear", "mask")})
 				var T := Db.table(k)
-				for i in T.size(): out.append({key = i, k = k, i = i, name = T[i].name, thumb = Books.gear_thumb(k, i), q = not has(k, i)})
+				for i in T.size(): out.append({key = i, k = k, i = i, name = Books.short(T[i].name) if k == "fruit" else T[i].name, thumb = Books.gear_thumb(k, i), q = not has(k, i)})
 		for d: Dictionary in out: if d.q: d.name = ""; d.erase("thumb"); d.erase("ring"); d.erase("st")
 		return out
 	func _stars(g: int) -> int:
@@ -144,11 +191,11 @@ class Codex extends Book:
 		if it.q: return {show = func(s: Showcase) -> void: s.unknown(), sig = "q", name = "？", sub = "", lines = ["還沒有收集到。"]}
 		var k: String = it.k; var key: Variant = it.key
 		match k:
-			"ring": var R: Dictionary = Db.RINGS[key - 1]; var st := _stars(key); return {show = func(s: Showcase) -> void: s.rings(key, st), name = R.name, sub = "第 %d 級／共 15 級%s" % [key, "　最高 " + Db.stars(st) if st > 0 else ""], lines = [R.desc, "3 個同級同星的魚環可以合成一顆星，三顆星再合成就升一級。"]}
+			"ring": var R: Dictionary = Db.RINGS[key - 1]; var st := _stars(key); return {show = func(s: Showcase) -> void: s.rings(key, st), name = R.name, sub = "第 %d 級／共 15 級　要 LV %d%s" % [key, Db.ring_lv(key), "　最高 " + Db.stars(st) if st > 0 else ""], lines = [R.desc, "3 個同級同星的魚環可以合成一顆星，三顆星再合成就升一級。"]}
 			"fish":
 				var D: Dictionary = Db.FISH[key]; var ls := [D.desc]; if Game.active and Game.s.best.has(key): ls.append("最大紀錄　%.1f 公分" % Game.s.best[key])
 				return {show = func(s: Showcase) -> void: s.fish(key, D.ring), name = D.name, sub = "%s　水深 %d～%d 公尺　%s" % [Db.LAYERS[D.layer - 1].short, D.d[0], D.d[1], Db.RINGS[D.ring - 1].name], lines = ls}
-		return {show = func(s: Showcase) -> void: s.model(Books.gear_model(k, it.i)), name = it.name, sub = Books.KINDS[k], lines = Books.gear_lines(k, it.i)}
+		return {show = func(s: Showcase) -> void: s.model(Books.gear_model(k, it.i)), name = Db.table(k)[it.i].name, sub = Books.KINDS[k], lines = Books.gear_lines(k, it.i)}
 
 ## 存檔: thumbnail + text lines, one row per slot (設計稿 page 2)
 class Saves extends Book:
@@ -188,12 +235,13 @@ class Pause extends Book:
 		for c in sheet.get_children(): if c.has_meta("row"): c.queue_free()
 		var top := area.y * TOP + 40.0; var L := VBoxContainer.new(); L.set_meta("row", true); L.position = Vector2(area.x * 0.05, top); L.size = Vector2(area.x * 0.30, 0); L.add_theme_constant_override("separation", 22); sheet.add_child(L)
 		for b: Array in ([["繼續", "red", "resume"], ["存檔", "line", "save"], ["圖鑑", "line", "codex"], ["回到標題", "line", "title"]] if in_game else [["回到標題", "red", "resume"]]): var bt := Ui.btn(b[0], b[1], func() -> void: if b[2] == "resume": close() else: act.emit(b[2]), 36); bt.custom_minimum_size.y = 112; L.add_child(bt)
+		var ver := Ui.lab(Ui.version(), 27, Ui.INK2); ver.name = "version"; ver.set_meta("row", true); ver.position = Vector2(area.x * 0.05 + 4.0, area.y - 92.0); sheet.add_child(ver)
 		var R := VBoxContainer.new(); R.set_meta("row", true); R.position = Vector2(area.x * 0.42, top); R.size = Vector2(area.x * 0.53, 0); R.add_theme_constant_override("separation", 26); sheet.add_child(R)
 		var qh := _row(R, "畫質"); var cur := int(Game.settings.tier)
 		for q: Array in [[-1, "自動"], [0, "流暢"], [1, "平衡"], [2, "精緻"]]: var bt := Ui.btn(q[1], "ink" if cur == q[0] else "line", _tier.bind(q[0]), 28); bt.custom_minimum_size = Vector2(138, 76); qh.add_child(bt)
 		for v: Array in [["music", "音樂"], ["sfx", "音效"]]: var s := Steps.new(); s.value = Game.settings[v[0]]; s.custom_minimum_size = Vector2(560, 60); s.changed.connect(func(x: float) -> void: Game.settings[v[0]] = x; Sfx.apply_volume(); Game.save_settings(); if v[0] == "sfx": Sfx.play("tap")); _row(R, v[1]).add_child(s)
 		var vb := Ui.btn("開" if Game.settings.vibrate else "關", "ink" if Game.settings.vibrate else "line", func() -> void: Game.settings.vibrate = not Game.settings.vibrate; Game.save_settings(); Input.vibrate_handheld(60); refresh(), 28); vb.custom_minimum_size = Vector2(138, 76); _row(R, "震動").add_child(vb)
-		for t: String in ["左半邊拖曳移動，右半邊拖曳轉動視角。", "在水深 6 公尺以上按「釣」下竿；出現紅色提示再按一次「釣」，然後連續點擊螢幕把魚拉上來。", "買了潛水鏡，水深 1 公尺以上按「潛」下潛，用魚叉抓魚；200 公尺以下要搭潛水艇。", "同級同星的魚環 3 個可以合成，身上最多裝備 8 個。"]: var l := Ui.lab(t, 27, Ui.INK2); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = R.size.x; R.add_child(l)
+		for t: String in ["左半邊拖曳移動，右半邊拖曳轉動視角。", "在水深 6 公尺以上按「釣」下竿；出現紅色提示再按一次「釣」，然後連續點擊螢幕把魚拉上來。", "買了潛水鏡，水深 1 公尺以上按「潛」下潛，用魚叉抓魚；200 公尺以下要搭潛水艇。", "同級同星的魚環 3 個可以合成，身上最多裝備 8 個。", "高級魚環有 LV 限制；想提前戴上，帶渡劫果到小島最高處的渡劫臺。"]: var l := Ui.lab(t, 27, Ui.INK2); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = R.size.x; R.add_child(l)
 	func _row(p: Node, n: String) -> HBoxContainer: var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); h.custom_minimum_size.y = 80; p.add_child(h); var l := Ui.lab(n, 34, Ui.INK, true); l.custom_minimum_size.x = 130; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(l); return h
 	func _tier(q: int) -> void:
 		Game.settings.tier = q; Game.save_settings(); Quality.auto = q < 0

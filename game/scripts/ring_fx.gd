@@ -31,7 +31,7 @@ static func create(g: int, radius := 1.0, wall := true, st := 0) -> RingFx:
 func set_grade(g: int, st := 0) -> void:
 	grade = g; stars = st; mats[0].set_shader_parameter("stars", float(st)); var d: Dictionary = Db.RINGS[g - 1]
 	for m in mats:
-		for k: String in ["dark", "sheen", "crack", "twist", "aurora", "glitch", "void_k"]: m.set_shader_parameter(k, d.fx.get(k, 0.0))
+		for k: String in ["dark", "sheen", "crack", "twist", "aurora", "glitch", "void_k", "metal", "broken"]: m.set_shader_parameter(k, d.fx.get(k, 0.0))
 		m.set_shader_parameter("gain", d.fx.get("gain", 1.0)); m.set_shader_parameter("col_a", Color(d.a)); m.set_shader_parameter("col_b", Color(d.b)); m.set_shader_parameter("col_edge", Color(d.e))
 func setp(k: String, v: Variant) -> void:
 	for m in mats: m.set_shader_parameter(k, v)

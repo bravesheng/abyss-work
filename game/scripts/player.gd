@@ -12,6 +12,7 @@ var face := PI
 var run := false
 var fishing: Fishing
 var dive: Dive ## set while under water
+var trial: Trial ## set while 渡劫
 var rings: Array[RingFx] = []
 var ring_show := 0.0
 var _vy := 0.0; var _cpos := Vector3.ZERO; var _clook := Vector3.ZERO; var _snap := true; var _dist := 4.4; var _step := 0.0; var _air := 0.0; var _swim := false
@@ -48,6 +49,10 @@ func refresh() -> void:
 	for i in eq.size():
 		if i >= rings.size(): var r := RingFx.create(eq[i].g, 0.62, true, eq[i].st); add_child(r); rings.append(r); ring_show = maxf(ring_show, 3.5)
 		elif rings[i].grade != eq[i].g or rings[i].stars != eq[i].st: rings[i].set_grade(eq[i].g, eq[i].st)
+func home() -> void: ## 回島: straight back to the pier without sailing
+	if dive: dive.close(); dive = null; rig.visible = true; fishing.visible = true; fishing.set_process(true); ring_show = 0.0
+	boat.moor(); aboard = false; run = false; velocity = Vector3.ZERO; _vy = 0.0; global_position = Vector3(0.2, 1.12, clampf(boat.position.z, World.DOCK_Z + 2.0, World.DOCK_Z + 15.0)); face = 0.0; yaw = 0.0; pitch = -0.2; _snap = true; Game.save_game()
+func away() -> bool: return aboard and boat != null and (dive != null or Vector2(boat.position.x - World.MOOR.x, boat.position.z - World.MOOR.z).length() > 24.0)
 func near(p: Vector3, d: float) -> bool: return Vector2(global_position.x - p.x, global_position.z - p.z).length() < d
 func context() -> Dictionary: ## the single contextual action offered by the HUD
 	if dive: return {id = "surface", text = "回到船上" if aboard else "回到水面"} if dive.state == "idle" else {}
@@ -58,6 +63,7 @@ func context() -> Dictionary: ## the single contextual action offered by the HUD
 	if boat and near(boat.position, boat.half() + 2.1): return {id = "board", text = "上船"}
 	if boat and near(Vector3(0, 0, World.DOCK_Z + 14.0), 4.0): return {id = "call", text = "把船拉回碼頭"}
 	if near(World.STALL, 4.6): return {id = "shop", text = "和商人交談"}
+	if near(World.ALTAR, 2.5) and global_position.y > World.ALTAR.y - 0.6: return {id = "altar", text = "渡劫"}
 	if near(World.CAMP, 2.9): return {id = "cook", text = "煮魚"}
 	return {}
 func act(id: String) -> void:
@@ -72,9 +78,9 @@ func act(id: String) -> void:
 				var o := -Vector3(boat.position.x, 0, boat.position.z).normalized(); var p := boat.position
 				for i in 60: p += o * 0.35; if Sea.depth(p.x, p.z) < 0.1: break
 				global_position = Vector3(p.x, Sea.ground(p.x, p.z) + 0.15, p.z)
-		"shop", "cook": hud.open_panel(id)
+		"shop", "cook", "altar": hud.open_panel(id)
 func _physics_process(dt: float) -> void:
-	if aboard or dive: return
+	if aboard or dive or trial: return
 	var st := hud.stick(); var b := Basis(Vector3.UP, yaw); var dir := b * Vector3(st.x, 0, st.y); var k := minf(st.length(), 1.0); var dep := Sea.depth(position.x, position.z); var surf := Sea.height(position.x, position.z)
 	var was := _swim; _swim = dep > 0.95 and position.y < surf - 0.55 and position.y < 0.6
 	if _swim and not was: Sfx.play("splash"); Fx.splash(world, Vector3(position.x, surf, position.z), 0.8)
@@ -93,6 +99,7 @@ func _physics_process(dt: float) -> void:
 		_step += dt * (5.5 + sp * 1.15) / PI
 		if _step > 1.0: _step -= 1.0; Sfx.play("step_wood" if absf(position.x) < 1.2 and position.z > World.DOCK_Z - 0.5 else ("step_water" if position.y < 0.05 else ("step_sand" if position.y < 1.5 else "step_grass")), 0.55)
 func _process(dt: float) -> void:
+	if trial: _rings(dt); return
 	var lk := hud.take_look(); yaw = wrapf(yaw - lk.x * 0.0042, -PI, PI); pitch = clampf(pitch - lk.y * 0.0032, -1.05 if dive == null else -1.35, 0.42 if dive == null else 1.15)
 	if dive:
 		if not hud.locked: dive.step(dt)

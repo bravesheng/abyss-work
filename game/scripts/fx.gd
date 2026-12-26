@@ -1,6 +1,7 @@
 class_name Fx
 ## Small particle/mesh effects shared by the world and fishing.
 static var _tex := {}
+static var lum := 1.0 ## daylight on foam and spray, which are drawn unshaded
 static func soft(kind := "dot") -> Texture2D:
 	if _tex.has(kind): return _tex[kind]
 	var n := 64; var im := Image.create(n, n, true, Image.FORMAT_RGBA8); var fn := FastNoiseLite.new(); fn.frequency = 0.07
@@ -17,7 +18,8 @@ static func soft(kind := "dot") -> Texture2D:
 	im.generate_mipmaps(); _tex[kind] = ImageTexture.create_from_image(im); return _tex[kind]
 static func mat(kind: String, add := true, stretch := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if add else BaseMaterial3D.BLEND_MODE_MIX
-	m.albedo_texture = soft(kind); m.vertex_color_use_as_albedo = true; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.render_priority = 6; m.disable_fog = add; return m
+	m.albedo_texture = soft(kind); m.vertex_color_use_as_albedo = true; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.render_priority = 6; m.disable_fog = add; if not add: m.albedo_color = Color(lum, lum, lum)
+	return m
 static func ramp(cols: Array) -> Gradient:
 	var g := Gradient.new(); var o := PackedFloat32Array(); var c := PackedColorArray()
 	for i in cols.size(): o.append(float(i) / (cols.size() - 1)); c.append(cols[i])
@@ -47,5 +49,5 @@ static func splash(parent: Node, pos: Vector3, k := 1.0) -> void:
 		if c is CPUParticles3D: c.emitting = true
 	r.get_tree().create_timer(2.2).timeout.connect(r.queue_free)
 static func ripple(size: float, life: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2.ONE * 2.0; mi.mesh = q; var m := mat("ring", false); m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; m.albedo_color = Color(0.93, 1, 1, 0.7); m.vertex_color_use_as_albedo = false; mi.material_override = m; mi.position.y = 0.05; mi.scale = Vector3.ONE * 0.1; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mi := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2.ONE * 2.0; mi.mesh = q; var m := mat("ring", false); m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; m.albedo_color = Color(0.93 * lum, lum, lum, 0.7); m.vertex_color_use_as_albedo = false; mi.material_override = m; mi.position.y = 0.05; mi.scale = Vector3.ONE * 0.1; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.ready.connect(func() -> void: var tw := mi.create_tween().set_parallel(); tw.tween_property(mi, "scale", Vector3.ONE * size, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); tw.tween_property(m, "albedo_color:a", 0.0, life)); return mi

@@ -28,11 +28,11 @@ func _b2() -> void:
 	else: _leave()
 func _peel() -> void:
 	ring = Game.peel(fish); if ring.is_empty(): return
-	okx.text = "%s　+%d 經驗" % [Db.RINGS[ring.g - 1].name, ring.xp]; Game.save_game(); b1.enabled = false; b2.enabled = false; Sfx.play("peel"); show.hold = true; var r := show.ring; var tw := create_tween().set_parallel()
+	okx.text = "%s　+%d 經驗%s" % [Db.RINGS[ring.g - 1].name, ring.xp, "" if Game.can_wear(ring) else "　要 LV %d 才能穿戴" % Db.ring_lv(ring.g)]; Game.save_game(); b1.enabled = false; b2.enabled = false; Sfx.play("peel"); show.hold = true; var r := show.ring; var tw := create_tween().set_parallel()
 	for b in [b1, b2]: tw.tween_property(b, "modulate:a", 0.0, 0.2)
 	tw.tween_property(head, "modulate:a", 0.0, 0.3); tw.tween_property(show, "yaw", 0.0, 0.5); tw.tween_method(func(k: float) -> void: r.setp("burst", k), 0.0, 1.0, 0.85); tw.tween_property(r, "scale", Vector3.ONE * 0.76, 0.7).set_trans(Tween.TRANS_CUBIC); tw.tween_property(show.item, "scale", show.item.scale * 0.82, 0.7); r.setp("spin", 1.6)
 	tw.chain().tween_callback(func() -> void: white.modulate.a = 0.55; if Game.settings.vibrate: Input.vibrate_handheld(60)); tw.chain().tween_property(white, "modulate:a", 0.0, 0.5); tw.tween_property(r, "position", Vector3(0.62, 0.10, 0), 0.75).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_property(r, "rotation", Vector3(1.25, 0, 0.0), 0.75); tw.tween_property(r, "scale", Vector3.ONE * 0.40, 0.75); tw.tween_property(show.item, "position", Vector3(-0.55, 0.08, 0), 0.75).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	ok.scale = Vector2.ONE * 1.5; tw.tween_property(ok, "modulate:a", 1.0, 0.25); tw.tween_property(ok, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	await tw.finished; r.setp("spin", 0.12); r.setp("burst", 0.0); var full: bool = Game.s.equip.size() >= Db.EQUIP_MAX; b1.text.text = "裝備"; b1.text.add_theme_font_size_override("font_size", 46); b2.text.text = "收下"; var t2 := create_tween().set_parallel(); if not full: t2.tween_property(b1, "modulate:a", 1.0, 0.2); b1.enabled = true
+	await tw.finished; r.setp("spin", 0.12); r.setp("burst", 0.0); var full: bool = Game.s.equip.size() >= Db.EQUIP_MAX or not Game.can_wear(ring); b1.text.text = "裝備"; b1.text.add_theme_font_size_override("font_size", 46); b2.text.text = "收下"; var t2 := create_tween().set_parallel(); if not full: t2.tween_property(b1, "modulate:a", 1.0, 0.2); b1.enabled = true
 	t2.tween_property(b2, "modulate:a", 1.0, 0.2); b2.enabled = true
 func _leave() -> void: b1.enabled = false; b2.enabled = false; done.emit()

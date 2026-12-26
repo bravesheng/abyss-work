@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx;
-global uniform float sea_time;
+global uniform float sea_time; global uniform float sea_night;
 uniform sampler2D ctl : filter_linear_mipmap, repeat_disable;
 uniform sampler2D sand_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D sand_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D grass_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D grass_n : filter_linear_mipmap, repeat_enable;
@@ -35,7 +35,7 @@ void fragment() {
 	if (wp.y < 0.1) {
 		float dp = -wp.y; vec2 w = vec2(sin(p.y * 0.8 + sea_time * 0.7), cos(p.x * 0.7 + sea_time * 0.6)) * 0.12;
 		vec3 a = texture(caustic_t, (p + w) * 0.21 + vec2(0.018, 0.011) * sea_time).rgb; vec3 b = texture(caustic_t, (p - w) * 0.16 - vec2(0.013, 0.017) * sea_time).rgb;
-		al *= mix(vec3(1.0), vec3(0.52, 0.92, 0.94), min(dp * 0.6, 1.0)); EMISSION = al * min(a, b) * 1.9 * smoothstep(0.0, 0.5, dp) * exp(-dp * 0.22);
+		al *= mix(vec3(1.0), vec3(0.52, 0.92, 0.94), min(dp * 0.6, 1.0)); EMISSION = al * min(a, b) * 1.9 * (1.0 - 0.93 * sea_night) * smoothstep(0.0, 0.5, dp) * exp(-dp * 0.22);
 	}
 	vec3 m = vec3(dn.xy * 2.0 - 1.0, 0.0) * mix(mix(0.7, 0.55, gr), 0.5, rk); vec3 WN = normalize(N + vec3(m.x, 0.0, -m.y));
 	ALBEDO = al * mix(0.72, 1.0, ao); AO = ao; AO_LIGHT_AFFECT = 0.25; ROUGHNESS = ro; SPECULAR = 0.35; NORMAL = normalize((VIEW_MATRIX * vec4(WN, 0.0)).xyz);

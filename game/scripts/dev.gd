@@ -22,8 +22,15 @@ func run(which: String) -> void:
 			var w := World.new(); get_tree().root.add_child(w); var cam := Camera3D.new(); cam.fov = 60.0; cam.far = 3000.0; w.add_child(cam); cam.make_current(); await frames(30)
 			var V := {spawn = [Vector3(1.5, 4.2, 11.0), Vector3(-1.5, 2.2, 30)], stall = [Vector3(-4.6, 3.3, 18.2), Vector3(-10, 2.9, 25.5)], dock = [Vector3(9, 3.0, 48), Vector3(-3, 1.6, 32)], isle = [Vector3(46, 26, 78), Vector3(0, 0, 4)], sea = [Vector3(-3, 2.2, 52), Vector3(30, 1.0, 110)], hill = [Vector3(4, 5, -6), Vector3(19, 10, -17)], shore = [Vector3(16, 2.6, 41), Vector3(2, 0.2, 38)]}
 			for k: String in args.get("v", ",".join(V.keys())).split(","): cam.look_at_from_position(V[k][0], V[k][1]); await frames(25); await snap("v_" + k)
+		"night": await _night()
+		"trial": await _trial_play()
+		"home": await _home_play()
+		"nfish": await _nfish()
+		"nperf": await _nperf()
+		"pages": await _pages()
 		"thumbs": await _thumbs()
 		"title": await _title()
+		"version": await _version()
 		"flow": await _flow()
 		"people": await _people()
 		"icon": await _icon()
@@ -40,11 +47,17 @@ func run(which: String) -> void:
 		"dread": await _dread()
 	get_tree().quit()
 
+func _night() -> void: ## the island and the sea around the clock; --h=5.6,12,18.2,19,23 --v=name
+	for c in get_tree().current_scene.get_children(): c.queue_free()
+	var w := World.new(); get_tree().root.add_child(w); var cam := Camera3D.new(); cam.fov = 60.0; cam.far = 3000.0; w.add_child(cam); cam.make_current(); var b := Boat.new(); w.add_child(b); b.setup(2, w); b.position = Vector3(-14, 0, 78); b.yaw = 2.6; await frames(20)
+	var V := {sea = [Vector3(-3, 3.0, 50), Vector3(-6, 2.6, 110)], isle = [Vector3(46, 26, 78), Vector3(0, 0, 4)], stall = [Vector3(-4.6, 3.3, 18.2), Vector3(-10, 2.9, 25.5)], altar = [Vector3(9.6, 16.2, -24.6), Vector3(9.6, 14.2, -14)], altar2 = [Vector3(3.0, 17.5, -6.5), Vector3(11, 12.6, -18)], steps = [Vector3(19.5, 12.4, -24.5), Vector3(11.5, 11.6, -19.5)], boat = [Vector3(-7, 3.2, 70), Vector3(-15, 1.6, 80)], spawn = [Vector3(0.6, 3.9, 9.8), Vector3(0.6, 3.0, 18)]}
+	for hs: String in args.get("h", "5.8,12,18.1,19,23").split(","):
+		Game.s.clock = float(hs); for k: String in args.get("v", ",".join(V.keys())).split(","): cam.look_at_from_position(V[k][0], V[k][1]); await frames(40); await snap("n_%s_%s" % [k, hs])
 func _thumbs() -> void: ## bake grid icons with alpha for gear and rings
 	var vp := SubViewport.new(); vp.size = Vector2i(512, 512); vp.transparent_bg = true; vp.own_world_3d = true; vp.msaa_3d = Viewport.MSAA_8X; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(vp)
 	var env := Environment.new(); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.75, 0.86, 0.95); env.ambient_light_energy = 0.75; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 5.0; var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
 	var k := DirectionalLight3D.new(); k.light_energy = 2.0; k.light_color = Color(1, 0.96, 0.88); k.rotation = Vector3(-0.8, 0.6, 0); vp.add_child(k); var cam := Camera3D.new(); cam.fov = 30.0; cam.position.z = 3.0; vp.add_child(cam)
-	var names: Array = ["mask"]; for q: Array in [["rod", 4], ["boat", 10], ["sub", 10], ["spear", 3]]: for i in range(1, q[1] + 1): names.append("%s%d" % [q[0], i])
+	var names: Array = ["mask"]; for q: Array in [["rod", 4], ["boat", 10], ["sub", 10], ["spear", 3], ["fruit", 15]]: for i in range(1, q[1] + 1): names.append("%s%d" % [q[0], i])
 	if args.has("only"): names = names.filter(func(n: String) -> bool: return n.begins_with(args.only))
 	for n: String in names:
 		var r := Node3D.new(); vp.add_child(r); var m := Mats.model(n); r.add_child(m); var bb := AABB(); var first := true
@@ -56,10 +69,11 @@ func _thumbs() -> void: ## bake grid icons with alpha for gear and rings
 		if n.begins_with("rod"): r.scale *= 1.32; r.basis = Basis(Vector3.BACK, 0.78) * Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(r.scale)
 		elif n.begins_with("spear"): r.scale *= 1.28; r.basis = Basis(Vector3.BACK, 0.62) * Basis(Vector3.UP, -PI * 0.5) * Basis.from_scale(r.scale)
 		elif n.begins_with("sub"): r.scale *= 1.12; r.basis = Basis(Vector3.RIGHT, 0.28) * Basis(Vector3.UP, PI + 0.85) * Basis.from_scale(r.scale)
+		elif n.begins_with("fruit"): r.scale *= 0.96; r.basis = Basis(Vector3.RIGHT, 0.30) * Basis(Vector3.UP, (PI if n == "fruit13" else 0.35)) * Basis.from_scale(r.scale)
 		elif n.begins_with("boat"): r.scale *= 1.05; r.basis = Basis(Vector3.RIGHT, 0.42) * Basis(Vector3.UP, 0.95) * Basis.from_scale(r.scale)
 		else: r.scale *= 0.8; r.basis = Basis(Vector3.RIGHT, 0.2) * Basis(Vector3.UP, PI + 0.45) * Basis.from_scale(r.scale)
 		await frames(4); await RenderingServer.frame_post_draw; var im := vp.get_texture().get_image(); im.resize(256, 256, Image.INTERPOLATE_LANCZOS); im.save_png(ProjectSettings.globalize_path("res://assets/ui/th_%s.png" % n)); r.queue_free(); print("SNAP ", n)
-	if args.has("only"): return
+	if args.has("only") and args.only != "ring": return
 	k.visible = false; env.ambient_light_energy = 0.0
 	for g in range(1, 16):
 		var r := RingFx.create(g, 0.47, false); r.rotation.x = PI * 0.5; vp.add_child(r); await frames(50 if g == 14 else 6); await RenderingServer.frame_post_draw; var im := vp.get_texture().get_image(); im.convert(Image.FORMAT_RGBA8)
@@ -143,6 +157,17 @@ func _perf() -> void:
 		var ms := root.msaa_3d; root.msaa_3d = Viewport.MSAA_DISABLED; await _ms("no msaa"); root.msaa_3d = ms
 		w.env.background_mode = Environment.BG_COLOR; await _ms("no sky"); w.env.background_mode = Environment.BG_SKY
 
+func _nperf() -> void: ## frame cost by day, by night and in the middle of 渡劫, at the tablet's middle tier
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; var root := get_tree().root; RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true); var m: Variant = main(); await m.enter(3); var p: Player = m.player
+	Quality.set_tier(1); root.scaling_3d_scale = sqrt(Quality.TARGET_PX[1] / float(root.size.x * root.size.y))
+	for h: float in [12.0, 18.1, 23.0]:
+		Game.s.clock = h; p.position = Vector3(0.5, 1.3, 40.0); p.yaw = 0.0; await wait(1.0); await _ms("shore %.0f" % h); p.position = Vector3(0.6, 3.0, 10.0); p.yaw = PI; await wait(0.6); await _ms("spawn %.0f" % h); p.position = World.ALTAR + Vector3(0, 0.6, 0); await wait(0.6); await _ms("altar %.0f" % h)
+	Game.s.lv = 11; Game.s.rings = [_mk(3, 901)]; Game.s.fruits[4] = 1; m._trial(901, 4); await wait(1.0); var tr: Trial = m.trial; var worst := {}; var last := Time.get_ticks_usec()
+	while is_instance_valid(tr) and (tr.state in ["eat", "storm"] or tr.t < 3.0):
+		await get_tree().process_frame; var now := Time.get_ticks_usec(); worst[tr.state] = maxf(worst.get(tr.state, 0.0), (now - last) / 1000.0); last = now
+		if tr.state == "storm": for b in tr.list: if b.j == "" and b.at - tr._T < 0.05: tr.tap()
+	print("PERF worst frame ms in trial ", worst)
+
 func _until(p: Player, st: String, lim := 9.0) -> bool:
 	var t0 := Time.get_ticks_msec()
 	while p.fishing.state != st and Time.get_ticks_msec() - t0 < lim * 1000.0: await frames(1)
@@ -170,7 +195,7 @@ func _extra() -> void: ## edge cases the main flow does not reach
 	await tap(h.b_fish.center()); await wait(1.2); await tap(h.b_fish.center()); await wait(0.4); check("reel in early", p.fishing.state == "idle")
 	p.boat.position = Vector3(0, 0, 425); p.boat.yaw = PI; p.yaw = PI; touch(0, Vector2(250, 950), true); await frames(2); drag(0, Vector2(250, 950), Vector2(250, 800)); await wait(2.4); await snap("e_layer2"); check("crossing into layer 2", m.world.layer == 1); p.boat.position = Vector3(0, 0, 1100); await wait(1.2); check("far boats slow down", p.boat.pace < 0.9 and p.boat.pace >= 0.22); await wait(3.0); await snap("e_far"); p.boat.position = Vector3(0, 0, Sea.EDGE - 4.0); p.boat.vel = p.boat.fwd() * 12.0; await wait(1.2); touch(0, Vector2(250, 800), false); check("chart edge holds", Vector2(p.boat.position.x, p.boat.position.z).length() < Sea.EDGE + 2.0); p.boat.position = Vector3(0, 0, 300); await wait(0.3)
 	for s: String in Db.FISH_ORDER: Game.peel(Game.add_fish(s, 1.2, Db.FISH[s].len[1]))
-	Game.peel(Game.add_fish("bream", 1.6, 70.0)); for r: Dictionary in Game.s.rings: Game.toggle_equip(r.id)
+	Game.peel(Game.add_fish("bream", 1.6, 70.0)); Game.s.lv = 20; for r: Dictionary in Game.s.rings: Game.toggle_equip(r.id)
 	check("equip cap", Game.s.equip.size() == Db.EQUIP_MAX); await tap(h.b_bag.center()); await wait(0.8); check("bag button opens bag", m.book is Books.Bag); m.back(); await wait(0.6); await tap(h.b_pause.center()); await wait(0.8); check("pause button opens pause", m.book is Books.Pause); m.back(); await wait(0.6); m.back(); await wait(0.9); check("back opens pause", m.book != null and get_tree().paused); m.back(); await wait(0.6); check("back resumes", m.book == null and not get_tree().paused)
 	m._want("bag"); await wait(0.7); m.book.go(1); await wait(0.6); await snap("e_rings"); m.book._merge_all(); await wait(1.6); await snap("e_merged"); m.book._best(); await wait(0.5); await snap("e_best"); m.book.go(2); await wait(0.6); await snap("e_gear"); m.back(); await wait(0.6); m._want("shop"); await wait(0.6); m.book.go(1); await wait(0.6); await snap("e_shopboat"); m.book.go(2); await wait(0.5); await snap("e_shopdive"); m.book.go(3); await wait(0.6); await snap("e_shopsub"); m.back(); await wait(0.6)
 	m._want("pause"); await wait(0.5); m._pause_act("title"); await wait(2.4); m._title_pick("codex"); await wait(0.8); await snap("e_codex"); m.book.go(1); await wait(0.6); await snap("e_codex_fish"); m.book.go(5); await wait(0.6); await snap("e_codex_sub"); m.back(); await wait(0.5)
@@ -183,10 +208,13 @@ func _gallery() -> void: ## contact sheet of models: --set=fish|boat|sub|misc
 		"boat": for i in range(1, 11): names.append("boat%d" % i)
 		"sub": for i in range(1, 11): names.append("sub%d" % i)
 		"misc": names = ["spear1", "spear2", "spear3", "bolt"]
+		"fruit": for i in range(1, 16): names.append("fruit%d" % i)
+		"ring": for i in String(args.get("g", "2,6,3,11")).split(","): names.append(i)
 	if args.has("n"): names = Array(String(args.n).split(","))
 	var rows := ceili(names.size() / float(gr.columns))
 	for n: String in names:
 		var s := Showcase.new(); s.custom_minimum_size = Vector2(v.x / gr.columns - 6, v.y / rows - 6); gr.add_child(s); if set == "fish": s.fish(n)
+		elif set == "ring": var gs := n.split("s"); s.rings(int(gs[0]), int(gs[1]) if gs.size() > 1 else 0)
 		else: s.model(n)
 		s.idle = 0.0; s.hold = true
 	await frames(40); await snap("g_" + set)
@@ -196,7 +224,7 @@ func _rich(slot: int) -> void: ## a player who owns everything, for tests
 	Game.codex = Game.BLANK.duplicate(true); await main().enter(slot); await wait(0.5); Game.s.money = 999999
 	for k: String in ["rod", "boat", "gear", "spear", "sub"]: for i in Db.table(k).size(): Game.buy(k, i)
 	for q: Array in [["bream", 1.4], ["mackerel", 1.3], ["crab", 1.2], ["eel", 1.2], ["diver", 1.3]]: Game.peel(Game.add_fish(q[0], q[1], 50.0))
-	Game.equip_best(); main().player.refresh(); await wait(0.3)
+	var lv0: int = Game.s.lv; Game.s.lv = 40; Game.equip_best(); Game.s.lv = lv0; main().player.refresh(); await wait(0.3)
 func _at(x: float, z: float, k := 9) -> void: ## teleport aboard to a spot at sea
 	var p: Player = main().player; Game.s.boat = k; p.refresh(); if not p.aboard: p.position = Vector3(0.5, 1.3, 44.0); await wait(0.2); p.act("board")
 	p.boat.position = Vector3(x, 0, z); p.boat.vel = Vector3.ZERO; p.boat.yaw = 2.4; p.yaw = 2.4; await wait(0.4)
@@ -258,11 +286,75 @@ func _rules() -> void: ## merging, levels, equip best, codex and old saves, no r
 	for g in 15: for st in 4: if g * 4 + st > 0: var a: float = Db.grade_mult(g + 1, st); var b: float = Db.grade_mult(g + 1, st - 1) if st > 0 else Db.grade_mult(g, 3); if a <= b: check("power grows at %d-%d" % [g + 1, st], false)
 	Game.save_game(); Game.start(1); check("stars survive saving", Game.ring(w.id).get("st", -1) == w.st and typeof(Game.ring(w.id).st) == TYPE_INT); Game.active = false
 	var old := {v = 1, money = 777, rods = [0, 1], rod = 1, boats = [0], boat = 0, gear = {mask = true}, fish = [{id = 1, sp = "crab", q = 1.0, cm = 12.0, g = 1, ring = true}], rings = [{id = 2, sp = "bream", g = 1, q = 1.2}], equip = [2], uid = 3, caught = 9, best = {crab = 12.0, bream = 50.0}, buff = {}, time = 60.0, step = 1, pos = [], stamp = 5.0}; Game._write(Game.path(2), old); Game.start(2)
-	check("old save opens", Game.s.money == 777 and Game.s.rings[0].st == 0 and Game.s.v == 2 and Game.s.equip == [2]); check("old save gets levels", Game.s.lv == 2 and Game.s.xp == 150); check("old save mask in codex", Game.codex.gear.has("mask")); Game.save_game(); Game.start(2); check("levels only once", Game.s.lv == 2 and Game.s.xp == 150)
+	check("old save opens", Game.s.money == 777 and Game.s.rings[0].st == 0 and Game.s.v == 3 and Game.s.equip == [2]); check("old save gets levels", Game.s.lv == 2 and Game.s.xp == 150); check("old save mask in codex", Game.codex.gear.has("mask")); Game.save_game(); Game.start(2); check("levels only once", Game.s.lv == 2 and Game.s.xp == 150)
+	_rules_120()
 	for s: String in Db.FISH_ORDER: check("assets " + s, ResourceLoader.exists("res://assets/models/fish_%s.glb" % s) and ResourceLoader.exists(Books.fish_tex(s)))
-	for k: String in ["rod", "boat", "sub", "spear", "gear"]: for i in Db.table(k).size(): if not ResourceLoader.exists(Books.gear_thumb(k, i)) or not ResourceLoader.exists("res://assets/models/%s.glb" % Books.gear_model(k, i)): check("assets %s %d" % [k, i], false)
+	for k: String in ["rod", "boat", "sub", "spear", "gear", "fruit"]: for i in Db.table(k).size(): if not ResourceLoader.exists(Books.gear_thumb(k, i)) or not ResourceLoader.exists("res://assets/models/%s.glb" % Books.gear_model(k, i)): check("assets %s %d" % [k, i], false)
 	for d in [2, 5, 10, 30, 60, 100, 150, 199, 210, 300, 500, 700, 900, 999]: check("something lives at %d m" % d, d < 4 or not Db.species(d).is_empty())
 	Game.active = false; for i in 3: Game.erase(i + 1)
+func _mk(g: int, id: int, st := 0) -> Dictionary: return {id = id, sp = ["mackerel", "jack", "eel"][mini(g, 3) - 1], g = g, st = st, q = 1.0}
+func _rules_120() -> void: ## 設計稿 202612261055: ring levels, 渡劫, 渡劫果, veterans, night
+	Game.start(3); check("yellow needs LV 5, purple LV 15", Db.ring_lv(1) == 1 and Db.ring_lv(2) == 5 and Db.ring_lv(3) == 15); Game.s.lv = 4; Game.s.rings = [_mk(2, 1), _mk(1, 2)]
+	check("LV 4 cannot wear yellow", not Game.toggle_equip(1) and Game.s.equip.is_empty()); check("white is free", Game.toggle_equip(2)); Game.equip_best(); check("equip best skips locked rings", Game.s.equip == [2]); Game.s.lv = 5; check("LV 5 can", Game.toggle_equip(1)); Game.s.equip = []; Game.s.lv = 4
+	check("sheet: LV 4 forces yellow = 4+5+1", Db.trial_gain(2, 4) == 6); check("sheet: LV 11 forces purple = 11+15+4", 11 + Db.trial_gain(3, 11) == 30); var w := Game.trial_win(Game.ring(1)); check("success", w.from == 4 and Game.s.lv == 10 and Game.s.equip == [1])
+	Game.s.lv = 11; Game.s.rings = []; for i in 8: Game.s.rings.append(_mk(1, 10 + i))
+	Game.s.rings.append(_mk(3, 30)); Game.s.rings.append(_mk(1, 31)); Game.s.equip = range(10, 18); w = Game.trial_win(Game.ring(30)); check("a full set swaps one out", Game.s.equip.size() == 8 and 30 in Game.s.equip and not w.off.is_empty() and Game.s.rings.size() == 10)
+	Game.s.lv = 11; Game.s.equip = range(10, 18); var gone := Game.trial_lose(Game.ring(30)); check("failure strips half of the nine", gone.size() == 4 and Game.s.rings.size() == 6 and Game.s.lv == 11); check("rings in the bag are safe", not Game.ring(31).is_empty()); check("no ghosts worn", Game.s.equip.all(func(i: int) -> bool: return not Game.ring(i).is_empty()))
+	Game.s.equip = []; Game.s.rings = [_mk(3, 40)]; gone = Game.trial_lose(Game.ring(40)); check("a lone ring is lost", gone.size() == 1 and Game.s.rings.is_empty())
+	Game.s.lv = 2; Game.s.rings = [_mk(1, 50, 3), _mk(1, 51, 3), _mk(1, 52, 3)]; Game.s.equip = [50, 51, 52]; var n := Game.merge_rings(Game.ring(50)); check("merging into a locked grade goes to the bag", n.g == 2 and Game.s.equip.is_empty())
+	for g in range(2, 16): var a := Db.storm(g, Db.ring_lv(g) - 1); var b := Db.storm(g, 1); if b <= a or a <= Db.storm(g - 1, Db.ring_lv(g - 1) - 1) and g > 2: check("lightning grows at %d" % g, false)
+	for g in range(2, 16): var best: float = Db.storm(g, Db.ring_lv(g - 1)) / Db.FRUITS[14].ward; if best * 1.9 * 0.42 > 1.0: check("grade %d can be won" % g, false)
+	for i in range(1, 15): if Db.FRUITS[i].price <= Db.FRUITS[i - 1].price or Db.FRUITS[i].ward <= Db.FRUITS[i - 1].ward or Db.FRUITS[i].rare >= Db.FRUITS[i - 1].rare: check("fruit %d dearer, stronger, rarer" % i, false)
+	var days := []; days.resize(15); days.fill(0); for d in 600: Game.restock(); for i in 15: days[i] += 1 if Game.s.stock[i] > 0 else 0
+	check("grey fruit every day", days[0] == 600); check("glitch fruit is rare", days[14] < 45 and days[14] > 0); print("TEST INFO days in stock of 600 ", days); Game.s.stock.fill(0); Game.s.stock[3] = 1; Game.s.money = 1000; var x0: int = Game.s.xp
+	check("sold out", not Game.buy("fruit", 0) and Game.s.money == 1000); check("buying fruit", Game.buy("fruit", 3) and Game.s.fruits[3] == 1 and Game.s.stock[3] == 0 and Game.s.money == 400 and Game.codex.fruit.has("3")); check("new fruit +50", Game.s.xp == x0 + 50 or Game.s.lv > 2); check("eating", Game.trial_eat(3) and Game.s.fruits[3] == 0 and not Game.trial_eat(3))
+	Game.s.fruits[2] = 2; Game.save_game(); Game.start(3); check("fruit survives saving", Game.s.fruits[2] == 2 and typeof(Game.s.fruits[2]) == TYPE_INT and typeof(Game.s.stock[0]) == TYPE_INT)
+	Game.s.clock = 5.99; var d0: int = Game.s.day; Game.s.stock.fill(0); for i in 40: Game.tick_clock(0.1)
+	check("dawn brings a new day and stock", Game.s.day == d0 + 1 and Game.s.stock[0] >= 2); Game.s.clock = 6.0; var sec := 0.0; while Game.is_day(): Game.tick_clock(0.5); sec += 0.5
+	check("day lasts nine minutes", absf(sec - 540.0) < 2.0); var ns := 0.0; while not Game.is_day(): Game.tick_clock(0.5); ns += 0.5
+	check("night lasts five", absf(ns - 300.0) < 2.0); check("clock names", (func() -> bool: Game.s.clock = 22.5; return Game.clock_text() == "夜晚 22:30").call())
+	var o := {v = 2, lv = 3, xp = 40, seen = {"ring:1-0": 1, "ring:2-0": 1}, money = 5, rods = [0], rod = 0, boats = [0], boat = 0, gear = {}, fish = [], rings = [{id = 2, sp = "jack", g = 2, st = 0, q = 1.0}, {id = 3, sp = "eel", g = 3, st = 0, q = 1.0}], equip = [2, 3], uid = 9, caught = 9, best = {}, buff = {}, time = 60.0, step = 1, pos = [], stamp = 5.0, subs = [], sub = -1, spears = [], spear = -1, deepest = 0.0}
+	Game._write(Game.path(3), o); Game.start(3); check("veteran with yellow and purple +30", Game.s.lv == 33 and Game.s.xp == 40 and Game.s.equip == [2, 3] and Game.gift != ""); print("TEST INFO ", Game.gift); Game.gift = ""; Game.save_game(); Game.start(3); check("only once", Game.s.lv == 33 and Game.gift == "")
+	o.rings = [o.rings[0]]; o.equip = [2]; Game._write(Game.path(3), o); Game.start(3); check("yellow only +10", Game.s.lv == 13); o.rings = []; o.equip = []; o.seen = {"ring:1-0": 1}; Game._write(Game.path(3), o); Game.gift = ""; Game.start(3); check("neither: nothing", Game.s.lv == 3 and Game.gift == ""); Game.active = false
+func _nfish() -> void: ## fishing, sailing and diving at night
+	await _rich(1); var m: Variant = main(); var h: Hud = m.hud; var p: Player = m.player; Game.s.clock = 22.0; await _at(-60, 190, 2); await wait(3.5); await snap("nf_boat"); await tap(h.b_fish.center()); check("bite at night", await _until(p, "bite")); await snap("nf_bite"); await tap(h.b_fish.center()); await wait(0.8); await snap("nf_fight"); p.fishing._reset()
+	await _at(40, 760, 9); await wait(3.0); await snap("nf_far"); Game.s.clock = 5.97; var d0: int = Game.s.day; await wait(4.0); check("dawn arrives while playing", Game.s.day == d0 + 1); await snap("nf_dawn")
+	Game.s.clock = 22.0; await _at(-60, 190, 2); await tap(h.b_dive.center()); await wait(2.5); check("night dive", p.dive != null); await snap("nf_dive")
+func _home_play() -> void: ## 回島 from the open sea and from under water
+	await _rich(1); var m: Variant = main(); var h: Hud = m.hud; var p: Player = m.player; await _at(0, 900, 9); check("home button offered at sea", h.b_home.visible); Game.s.clock = 21.0; await wait(1.0); await snap("ho_sea"); await tap(h.b_home.center()); await wait(0.6); check("one tap only asks", p.aboard); await snap("ho_ask"); await tap(h.b_home.center()); await wait(2.4)
+	check("back on the pier", not p.aboard and absf(p.position.x - 0.2) < 0.5 and p.position.y > 0.9 and p.position.z > World.DOCK_Z + 1.0 and p.position.z < World.DOCK_Z + 16.0); check("boat moored too", p.boat.position.distance_to(World.MOOR) < 12.0); check("button gone ashore", not h.b_home.visible); await wait(1.2); await snap("ho_pier"); check("can walk again", p.is_on_floor())
+	await _at(0, 700, 5); check("offered again", h.b_home.visible); var dv := await _down(4, 300.0); check("diving", dv != null and h.b_home.visible); await tap(h.b_home.center()); await wait(0.3); await tap(h.b_home.center()); await wait(2.6); check("home from the submarine", p.dive == null and not p.aboard and p.position.z < 60.0 and not m.world.under and p.rig.visible); await wait(0.6); await snap("ho_dive"); check("sea still there", m.world.ocean.visible)
+func _pages() -> void: ## every page touched by 1.2.0
+	await _rich(1); var m: Variant = main(); Game.s.lv = 4; Game.s.equip = []; Game.s.rings = [_mk(2, 901), _mk(3, 902, 1), _mk(1, 903, 2), _mk(1, 904)]; for i in 15: Game.s.fruits[i] = [2, 0, 1][i % 3]; Game.see("fruit", i)
+	Game.s.stock = [3, 2, 0, 1, 2, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1]; m._want("shop"); await wait(0.6); m.book.go(4); await wait(0.8); await snap("pg_shop"); m.book.pick("f14"); await wait(0.8); await snap("pg_shop15"); m.back(); await wait(0.5)
+	m._want("bag"); await wait(0.6); m.book.go(1); m.book.pick(901); await wait(0.8); await snap("pg_ring"); m.book.go(3); await wait(0.8); await snap("pg_bagfruit"); m.back(); await wait(0.5); m._want("altar"); await wait(0.8); await snap("pg_altar"); m.book.go(1); await wait(0.8); await snap("pg_altar2"); m.back(); await wait(0.5); await m._pause(); await wait(0.6); await snap("pg_pause"); m.back(); await wait(0.5)
+	Game.s.rings = [_mk(1, 903, 2)]; m._want("altar"); await wait(0.6); await snap("pg_altar0"); m.back(); await wait(0.5); m._want("pause"); await wait(0.5); m._pause_act("title"); await wait(2.4); for i in 15: Game.see("ring", i + 1)
+	m._title_pick("codex"); await wait(0.8); m.book.pick(6); await wait(0.6); await snap("pg_codex6"); m.book.go(6); await wait(0.8); m.book.pick(13); await wait(0.6); await snap("pg_codexf")
+func _trial_run(m: Variant, skill: String, tag: String) -> void: ## plays the lightning: perfect, good or none
+	var tr: Trial = m.trial; await wait(1.0); await snap(tag + "_eat"); while tr.state == "eat": await frames(1)
+	var shots := 0; var last := tr.struck; var want := {perfect = 0.03, good = 0.17}
+	while is_instance_valid(tr) and tr.state == "storm":
+		if want.has(skill):
+			for b in tr.list: if b.j == "" and b.at - tr._T <= want[skill]: touch(0, Vector2(900, 500), true); touch(0, Vector2(900, 500), false); break
+		if not tr.list.is_empty() and shots == 0 and tr.list[0].at - tr._T < 0.42: shots = 1; await snap(tag + "_ring")
+		if tr.struck > last: last = tr.struck; if last in [1, 3]: await frames(2); await snap("%s_hit%d" % [tag, last])
+		await frames(1)
+	print("TEST INFO ", tag, " ", tr.state, " hp ", snappedf(tr.hp, 0.01), " ratio ", snappedf(tr.ratio, 0.01), " bolts ", tr.total)
+func _trial_play() -> void: ## 渡劫 through the real pages and touches; --part=win|lose
+	for i in 3: Game.erase(i + 1)
+	Game.codex = Game.BLANK.duplicate(true); var m: Variant = main(); await m.enter(1); var h: Hud = m.hud; var p: Player = m.player; await wait(0.5); var part: String = args.get("part", "win"); Game.s.clock = float(args.get("clock", "14" if part == "win" else "22"))
+	p.position = Vector3(17.2, 10.2, -20.2); p.yaw = 1.2; await wait(0.6); var u := 0.0; var g0 := Time.get_ticks_msec() # walk up the steps with the stick
+	while u < 1.0 and Time.get_ticks_msec() - g0 < 12000:
+		var q := World.path(u); if Vector2(p.position.x, p.position.z).distance_to(q) < 0.9: u += 0.06; continue
+		var d := (q - Vector2(p.position.x, p.position.z)).normalized(); p.yaw = atan2(-d.x, -d.y); h._stick = 0; h._s0 = Vector2(250, 950); h._s1 = Vector2(250, 840); await frames(1)
+	var g1 := Time.get_ticks_msec(); while p.position.distance_to(World.ALTAR) > 0.9 and Time.get_ticks_msec() - g1 < 4000: var d := (World.ALTAR - p.position); p.yaw = atan2(-d.x, -d.z); await frames(1)
+	h._stick = -1; p.yaw = PI; p.pitch = -0.3; await wait(0.8); check("walked up to the altar", p.position.y > World.ALTAR.y + 0.1 and p.position.distance_to(World.ALTAR) < 2.5); print("TEST INFO climb ms ", g1 - g0, " at ", p.position); await snap("tr_top_" + part); check("渡劫 offered", h.ctx.get("id", "") == "altar"); await tap(h.pill.position + h.pill.size * 0.5); await wait(0.8); check("altar page", m.book is Books.Altar); check("nothing to do yet", m.book.items().is_empty()); m.back(); await wait(0.5)
+	if part == "win":
+		Game.s.lv = 4; Game.s.rings = [_mk(2, 901), _mk(1, 902)]; Game.s.equip = [902]; Game.s.fruits[1] = 1; Game.changed.emit(); m._want("altar"); await wait(0.6); m.book.go(1); await wait(0.3); m.book._eat(901, 1); check("asks first", m.trial == null and Game.s.fruits[1] == 1); m.book._eat(901, 1); await wait(1.0); check("trial runs", m.trial != null and Game.s.fruits[1] == 0)
+		await _trial_run(m, "good", "tw"); check("good taps win", m.trial.state == "win"); await wait(1.0); await snap("tw_win1"); await wait(1.7); await snap("tw_win2"); check("LV 4 becomes 10 and the ring is on", Game.s.lv == 10 and 901 in Game.s.equip); m.back(); check("back does nothing here", m.trial != null); await wait(0.6); await tap(Vector2(900, 500)); await wait(1.6); check("back on the island", m.trial == null and h.visible and not Game.hold and p.trial == null and m.world.storm < 0.01); await snap("tw_after"); var y0 := p.position.z; touch(0, Vector2(250, 950), true); await frames(2); drag(0, Vector2(250, 950), Vector2(250, 800)); await wait(0.6); touch(0, Vector2(250, 800), false); check("walks on", absf(p.position.z - y0) > 0.5)
+	else:
+		Game.s.lv = 11; Game.s.rings = [_mk(3, 901)]; for i in 5: Game.s.rings.append(_mk(1 + i % 2, 910 + i, i % 3))
+		Game.s.equip = [910, 911, 912, 913, 914]; Game.s.fruits[0] = 1; Game.changed.emit(); m._trial(901, 0); await wait(1.0); await _trial_run(m, "none", "tl"); check("no taps lose", m.trial.state == "lose"); await wait(1.5); await snap("tl_lose1"); await wait(1.4); await snap("tl_lose2"); check("half of six rings gone", Game.s.rings.size() == 3 and Game.s.lv == 11); await wait(1.0); await tap(Vector2(900, 500)); await wait(1.4); check("back on the island", m.trial == null and h.visible); await snap("tl_after")
 func _boats() -> void: ## every hull: sailing and working at the rail; --k=3,4,5
 	await _rich(1); var m: Variant = main(); var h: Hud = m.hud; var p: Player = m.player
 	for ks: String in args.get("k", "0,1,2,3,4,5,6,7,8,9").split(","):
@@ -318,3 +410,9 @@ func _touch_loss() -> void: ## fingers whose "up" never arrives
 	touch(0, a, true); await frames(3); h.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT); check("leaving the app frees the stick", h._stick == -1 and h._touch.is_empty()); touch(0, a, false); await frames(3)
 	var run := p.run; touch(1, h.b_run.center(), true); await frames(3); var e := InputEventScreenTouch.new(); e.index = 1; e.canceled = true; e.position = get_viewport().get_screen_transform() * h.b_run.center(); Input.parse_input_event(e); await frames(3); check("cancelled touch presses nothing", p.run == run and not h.b_run.held)
 	touch(0, a, true); await frames(3); touch(1, Vector2(1400, 500), true); await frames(3); drag(1, Vector2(1400, 500), Vector2(1300, 500)); drag(0, a, Vector2(250, 800)); await wait(0.3); check("two fingers: walk and look", h.stick().length() > 0.8 and h._touch.get(1) == "look"); touch(1, Vector2(1300, 500), true); await frames(3); check("lost look finger keeps the stick", h._stick == 0); touch(0, Vector2(250, 800), false); touch(1, Vector2(1300, 500), false); await frames(3); check("all released", h._stick == -1 and h._touch.is_empty())
+
+func _version() -> void: ## the number players read out must be the one Android shows
+	var m: Variant = main(); var v := str(ProjectSettings.get_setting("application/config/version")); var ex := FileAccess.get_file_as_string("res://export_presets.cfg"); check("Android shows the same version", v != "" and ex.contains('version/name="%s"' % v))
+	var seen := func() -> int: return m.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.is_visible_in_tree() and l.text == "版本 " + v).size()
+	m.show_title(); await wait(2.6); check("version on the title", seen.call() == 1); await snap("v_title"); m.title.chosen.emit("settings"); await wait(1.0); check("version in settings", seen.call() == 2); await snap("v_settings"); m.book.close(); await wait(0.6)
+	await _rich(1); await wait(4.0); m.hud.want.emit("pause"); await wait(1.0); check("version on the pause page", m.book is Books.Pause and m.book.in_game and seen.call() == 1); await snap("v_pause")

@@ -127,4 +127,36 @@ for k in range(4):
         if r.random() < .82: add(x, k*16+2.2+i*1.02+r.uniform(-.03, .06), mallet(m2f(m-.18*(i % 3 == 1)-(12 if k % 2 else 0)), 2.6, .22), .16)
 for k in range(5): t = T(5.); add(x, 6+k*12.4, filt(np.sin(2*np.pi*np.cumsum(m2f(86-k)-3.4*t*2)/SR)*np.exp(-((t-2.2)/1.0)**2), None, 1500), .05)
 b = pn(len(x), 97, 20, 90); add(x, 0, b/b.std()*(.5+.5*np.sin(np.arange(len(x))/SR*2*np.pi/16)), .16); w = verb(x, 5., .5, 11, 2200); save('mus_deep', loopify(w, int(L*SR)), .6)
+# ---- 渡劫 and night
+def thunder(seed, near):
+    r = np.random.default_rng(seed); n = int(SR*4.2); t = np.arange(n)/SR; x = np.zeros(n); o = .004
+    while o < (.55 if near else 1.4): d = r.uniform(.02, .12); tt = T(d); y = r.normal(size=len(tt))*np.exp(-tt*r.uniform(30, 90)); add(x, o, y, r.uniform(.3, 1)*np.exp(-o*3.)); o += r.uniform(.006, .07)
+    x = filt(x, 120, 7500 if near else 1200); b = filt(r.normal(size=n), 28, 170 if near else 120); e = np.interp(t, (0, .05, .5, 1.1, 1.7, 2.6, 4.2), (0, 1, .75, .95, .5, .28, 0)); return x/np.abs(x).max()*(1. if near else .35)*np.exp(-t*1.4)+b/b.std()*.34*e
+save('thunder1', verb(thunder(61, True), 2.6, .28, 12, 3600), .95); save('thunder2', verb(thunder(62, True), 2.6, .30, 13, 3200), .95); save('rumble', verb(thunder(63, False), 3.2, .45, 14, 1200), .7)
+t = T(1.15); f = 90+900*(t/1.15)**2.6; save('charge', filt((np.sin(2*np.pi*np.cumsum(f)/SR)+.5*np.sign(np.sin(2*np.pi*np.cumsum(f*.501)/SR)))*(.5+.5*np.sin(2*np.pi*(14+40*t)*t))+.5*filt(nz(1.15), 1500, 8000)*(t/1.15)**2, 120, 6000)*(t/1.15)**1.6*np.minimum((1.15-t)/.03, 1), .5)
+t = T(1.3); save('ward', verb((bell(m2f(81), 1.3)+.6*bell(m2f(88), 1.3))*.8+filt(nz(1.3), 900, 7000)*env(t, .002, .05)*.6+sweep(t, 90+300*np.exp(-t*25))*env(t, .002, .12), 1.4, .28, 15), .75)
+t = T(1.8); x = filt(nz(1.8), 1800, 11000)*env(t, .002, .07)*.6; r = np.random.default_rng(64)
+for k in range(22): add(x, .02+r.random()**1.7*1.0, bell(r.uniform(1800, 5200), .4), r.uniform(.05, .3)*(1-k/30))
+save('shatter', verb(x+sweep(t, 60+260*np.exp(-t*9))*env(t, .002, .25)*.8, 1.8, .3, 16), .8)
+save('ascend', verb(np.concatenate([arp([50, 57, 62, 66, 69, 74, 78, 81, 86, 90, 93, 98], .085, bell, 3.2), np.zeros(int(SR*.4))])+np.pad(pad((50, 57, 62, 66, 74), 2.6, .25, 1.6, 2600), (0, 10**6))[:int(SR*(.085*12+3.3))+int(SR*.4)]*1.1, 3., .36, 17), .8)
+n = SR*12; t = np.arange(n)/SR; ch = []; r = np.random.default_rng(65)  # night on the island: crickets over a soft sea breeze
+for c in (0, 1):
+    x = pn(n, 110+c, 120, 520); x = x/x.std()*.16
+    for f, rate, ph, g in ((4180, 3, .1, .13), (4630, 2, .55, .09), (3720, 4, .33, .07)): u = (t*rate*.5+ph+c*.013) % 1; x += np.sin(2*np.pi*f*t)*g*(u < .30)*np.sin(np.pi*np.clip(u/.30, 0, 1))*(.5+.5*np.sin(2*np.pi*33*t))*(.45+.55*np.sin(2*np.pi*t/12*(2 if rate == 3 else 1)+ph*9+c)**2)
+    ch.append(x)
+save('amb_night', np.stack(ch, 1), .42)
+n = SR*10; t = np.arange(n)/SR; ch = []  # wind and rain around the altar
+for c in (0, 1): a = pn(n, 120+c, 140, 620); b = pn(n, 130+c, 1400, 9000); e = .55+.45*np.sin(2*np.pi*t/5+c); ch.append(a/a.std()*.7*e+b/b.std()*.30*(.8+.2*np.sin(2*np.pi*t/2.5+c)))
+save('amb_storm', np.stack(ch, 1), .5)
+# storm: war drums, a rising ostinato and low brass, 132 bpm, 8 bars
+bt = 60/132; L = 8*4*bt; x = np.zeros(int((L+4)*SR)); RT = (38, 38, 34, 36, 38, 41, 34, 33)
+for b in range(8):
+    rt = RT[b]; add(x, b*4*bt, pad((rt, rt+7, rt+12, rt+(15 if b in (0, 1, 4) else 16)), 4*bt, .12, .5, 760), .62)
+    for s in range(16):
+        p = (b*4+s*.25)*bt
+        if s in (0, 6, 10): add(x, p, drum(50 if s == 0 else 66, .7), .95 if s == 0 else .55)
+        if s in (4, 12): add(x, p, drum(118, .3), .6)
+        if b % 4 == 3 and s >= 12: add(x, p, drum(90+12*(s-12), .3), .5)
+        add(x, p, mallet(m2f(rt+24+(0, 7, 12, 7, 3, 7, 12, 15, 0, 7, 12, 7, 14, 12, 7, 3)[s]), .5, .8), .12+.05*(s % 4 == 0)); add(x, p, hat(), .07)
+w = verb(x, 1.8, .22, 18, 4200); save('mus_storm', loopify(w, int(L*SR)), .62)
 print('audio ok')

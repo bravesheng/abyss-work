@@ -36,7 +36,15 @@ for i in range(len(wp)-1):
 C = np.array(C+[wp[-1]]); samp = lambda x, z: h[int(round((z+S/2)/S*(N-1))), int(round((x+S/2)/S*(N-1)))]
 ph = np.array([samp(*c) for c in C]); k = np.hanning(61); k /= k.sum(); ph = np.convolve(np.pad(ph, 30, 'edge'), k, 'valid'); best = np.zeros((N, N))
 for c, y in zip(C, ph): e = np.hypot(X-c[0], Z-c[1]); m = e < path; path = np.where(m, e, path); best = np.where(m, y, best)
-w = 1-ss(1.2, 4.6, path); h = h*(1-w)+best*w; flat(*P['light'])
+w = 1-ss(1.2, 4.6, path); h = h*(1-w)+best*w
+# 渡劫臺 on the very top, reached by steps that wind up from the lighthouse terrace (same points in scripts/world.gd)
+wp2 = np.array([(17, -20), (15.2, -21.9), (12.4, -22.7), (9.9, -21.9), (9.6, -19.6)], float); top = 13.2; p2 = np.full((N, N), 99.); b2 = np.zeros((N, N)); C2 = []
+for i in range(len(wp2)-1):
+    q0, q1, q2, q3 = wp2[max(i-1, 0)], wp2[i], wp2[i+1], wp2[min(i+2, len(wp2)-1)]
+    for t in np.linspace(0, 1, 30, endpoint=False): C2.append(.5*((2*q1)+(q2-q0)*t+(2*q0-5*q1+4*q2-q3)*t*t+(3*q1-q0-3*q2+q3)*t**3))
+C2 = np.array(C2+[wp2[-1]]); sl2 = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(C2, axis=0).T))]); sl2 /= sl2[-1]
+for c, u in zip(C2, sl2): e = np.hypot(X-c[0], Z-c[1]); m = e < p2; p2 = np.where(m, e, p2); b2 = np.where(m, 9.6+(top-9.6)*u, b2)
+flat(*P['light']); w = 1-ss(.95, 2.6, p2); h = h*(1-w)+b2*w; flat(9.6, -16.6, top, 3.2, 4.9); path = np.minimum(path, p2)
 h = blur(h.astype(np.float32), .8)
 # height below 0 must never pop above; keep shore smooth
 gy, gx = np.gradient(h, S/(N-1)); sl = np.hypot(gx, gy); n = np.stack([-gx, np.ones_like(h), -gy], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)

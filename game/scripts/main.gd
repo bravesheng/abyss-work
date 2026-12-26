@@ -12,11 +12,13 @@ var fade: ColorRect
 var load_l: Label
 var thumb: Image
 var busy := false
+var trial: Trial
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; top = CanvasLayer.new(); top.layer = 10; add_child(top)
 	fade = ColorRect.new(); fade.color = Color(0.012, 0.04, 0.07); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; Ui.full(fade); top.add_child(fade); load_l = Ui.lab("", 40, Ui.FOAM, true); Ui.full(load_l); load_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; load_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; fade.add_child(load_l)
 	var tl := CanvasLayer.new(); tl.layer = 9; add_child(tl); toasts = VBoxContainer.new(); toasts.alignment = BoxContainer.ALIGNMENT_BEGIN; toasts.add_theme_constant_override("separation", 10); toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE; toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); toasts.offset_top = 132; tl.add_child(toasts)
+	Game.dawn.connect(func() -> void: if Game.active and trial == null: _toast("天亮了，商人換了一批新的渡劫果", "info"))
 	Game.leveled.connect(func(n: int) -> void: if Game.active: Sfx.play("levelup"); _toast("升到 LV %d：力氣 +%d%%，耐壓 +%d 公尺" % [n, int(Db.LV_PULL), int(Db.LV_DEPTH)], "good"))
 	Game.toast.connect(_toast); get_tree().paused = false
 	if not Dev.args.has("shot"): show_title()
@@ -58,8 +60,10 @@ func enter(slot: int) -> void:
 	for i in 3: await get_tree().process_frame
 	var t0 := Time.get_ticks_msec(); Game.start(slot); world = World.new(); add_child(world); await get_tree().process_frame; player = Player.new(); hud = Hud.new(); world.add_child(player); player.setup(world, hud); var L := CanvasLayer.new(); L.layer = 2; world.add_child(L); L.add_child(hud); hud.setup(player, world); hud.want.connect(_want); player.fishing.landed.connect(_landed); Sfx.music("calm")
 	for i in 24: await get_tree().process_frame
-	load_l.text = ""; await _fade(0.0, 0.7); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; busy = false; Quality.settle(); if OS.is_debug_build(): print("ENTER %d ms" % (Time.get_ticks_msec() - t0))
-	hud.banner("第一層　近海區", "水深 0～200 公尺")
+	load_l.text = ""; await _fade(0.0, 0.7); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; busy = false; Quality.settle();
+	if OS.is_debug_build(): print("ENTER %d ms" % (Time.get_ticks_msec() - t0))
+	if Game.gift != "": hud.banner("老玩家禮物", Game.gift); Game.gift = ""; Sfx.play("ascend"); Game.save_game()
+	else: hud.banner("第一層　近海區", "水深 0～200 公尺")
 func _want(id: String) -> void:
 	if book or catching or busy: return
 	match id:
@@ -67,8 +71,22 @@ func _want(id: String) -> void:
 		"bag": open(Books.Bag.new())
 		"shop": open(Books.Shop.new())
 		"cook": open(Books.Cook.new())
+		"altar": var b := Books.Altar.new(); b.begin.connect(_trial); open(b)
+		"home": _home()
 		"dive": _dive(-1)
 		"sub": _dive(Game.s.sub)
+func _home() -> void:
+	if not player.away(): return
+	busy = true; hud.locked = true; await _fade(1.0, 0.3); player.home(); for i in 4: await get_tree().process_frame
+	hud.locked = false; busy = false; Quality.settle(); Sfx.play("wood"); Game.toast.emit("回到小島了", "good"); await _fade(0.0, 0.45)
+func _trial(id: int, k: int) -> void:
+	var r := Game.ring(id); if busy or r.is_empty() or Game.can_wear(r) or not Game.trial_eat(k): return
+	busy = true; if book: var b := book; b.close(); await b.closed
+	hud.locked = true; Game.hold = true; await _fade(1.0, 0.3); hud.visible = false; Quality.busy = true; trial = Trial.new(); world.add_child(trial); trial.setup(player, r, k); trial.over.connect(_trial_end); for i in 6: await get_tree().process_frame
+	await _fade(0.0, 0.5)
+func _trial_end(_win: bool) -> void:
+	await _fade(1.0, 0.35); trial.close(); trial = null; for i in 4: await get_tree().process_frame
+	hud.visible = true; hud.locked = false; Game.hold = false; Quality.busy = false; busy = false; Quality.settle(); await _fade(0.0, 0.4)
 func _dive(k: int) -> void:
 	var no := player.dive_ok(k); if no != "": Game.toast.emit(no, "bad"); Sfx.play("deny"); return
 	busy = true; hud.locked = true; await _fade(1.0, 0.2); player.begin_dive(k); player.dive.landed.connect(_landed); player.dive.over.connect(_surface)

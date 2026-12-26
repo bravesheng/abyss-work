@@ -125,4 +125,29 @@ def mask():
     b.grid(lambda u, v: rr(2*math.pi*u, max(v, .001)*.95)+Vector((0, .03+.006*(1-v*v), 0)), 48, 6, '#7fd0dc', 'metal'); b.ball(.03, (0, .03, -.045), (.8, .7, 1), '#1f7f8f')
     b.tube([Vector((math.cos(a)*.125, -.02+math.sin(a)*-.12, 0)) for a in np.linspace(.0, math.pi, 20)], .010, '#15323c', 'cloth', seg=8); b.tube([(.15, -.01, -.06), (.155, -.01, .0), (.155, -.015, .12), (.15, -.02, .26)], .012, '#f0c64a', 'vcol', seg=10); b.tube([(.15, -.01, -.06), (.12, .0, -.09), (.08, .02, -.088)], .012, '#15323c', 'vcol', seg=10); b.cyl(.0135, .05, (.151, -.019, .22), color='#e8402f', mat='vcol')
     finish('mask', b, floor=None, dist=.08, ang=50)
-{'mask': mask, 'stall': stall, 'dock': dock, 'campfire': campfire, 'lighthouse': lighthouse, 'misc': misc}[sys.argv[-1]]()
+def altar():  # 渡劫臺: the 魚環 of the design sheet carved into a round terrace, four bent stone fins with lightning rods
+    reset(); b = B('Altar'); c = '#c3bbae'; d = '#9d9488'; P = math.pi
+    b.lathe([(0, -1.6), (3.3, -1.6), (3.25, -.25), (3.12, .02), (3.04, .10), (2.96, .13), (2.62, .14), (2.58, .24), (2.50, .29), (0, .30)], color=c, mat='rock', seg=56)
+    for i in range(28): a = i/28*2*P; b.box((.03, .34, .02), (math.cos(a)*2.79, math.sin(a)*2.79, .135), (0, 0, math.degrees(a)-90), color=d, mat='rock', bevel=.004)
+    circ = lambda R, z=.302, n=72: [(math.cos(i/n*2*P)*R, math.sin(i/n*2*P)*R, z) for i in range(n)]
+    for R, w in ((1.42, .022), (1.78, .018), (.50, .014)): b.tube(circ(R), w, '#7feaff', 'glow', seg=6, closed=True)
+    n = 88; b.tube([(math.cos(i/n*2*P)*(1.46 if i % 2 else 1.72), math.sin(i/n*2*P)*(1.46 if i % 2 else 1.72), .302) for i in range(n)], .011, '#7feaff', 'glow', seg=5, closed=True)
+    for q in range(4):
+        a = q*P/2; e, s = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
+        for k, L, W in ((0, .60, .15), (.10, .34, .07)): b.tube([e*(1.82+k+L*t)+s*(W*sg*math.sin(P*t)**.8*(1-t*.35))+Vector((0, 0, .302)) for sg, T in ((1, np.linspace(0, 1, 12)), (-1, np.linspace(1, 0, 12)[1:-1])) for t in T], .013, '#7feaff', 'glow', seg=5, closed=True)
+        for i in range(6): t = P/2*(i+.5)/6+a; b.tube([(math.cos(t)*.62, math.sin(t)*.62, .302), (math.cos(t+.10)*1.28, math.sin(t+.10)*1.28, .302)], [.012, .005], '#7feaff', 'glow', seg=5)
+        # fin pillar on the diagonal
+        a += P/4; e, s = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0)); at = lambda t: e*(2.98+.30*math.sin(t*P*.8)-.52*t*t)+Vector((0, 0, 3.7*t-.4))
+        def fin(u, v, at=at, e=e, s=s):
+            w = u*2*P; A = .34*(1-v)**.62+.05; C = .20*(1-v)**.55+.045; x, y = math.cos(w), math.sin(w); x = math.copysign(abs(x)**.7, x); y = math.copysign(abs(y)**.8, y); return at(v)+e*(x*A)+s*(y*C)
+        b.grid(fin, 18, 22, c, 'rock', uvs=(2, 4)); 
+        for v in (.20, .52, .80): b.tube([fin(i/18, v)+(fin(i/18, v)-at(v)).normalized()*.014 for i in range(18)], .024, '#b9823a', 'metal', seg=7, closed=True)
+        tip = at(1.); b.tube([tip-Vector((0, 0, .12)), tip+Vector((0, 0, .30)), tip+Vector((0, 0, .95))], [.045, .024, .006], '#d99a4a', 'metal', seg=8); b.ball(.062, tip+Vector((0, 0, .30)), color='#e8b25a', mat='metal', sub=3)
+        for v in (.30, .40, .62, .70): p = fin(.5, v); q = (p-at(v)).normalized(); b.ball(1, p+q*.004, (.034, .034, .075), '#7feaff', 'glow', sub=2)
+        for k in (-1, 1): f = e*(3.0)+s*(.52*k)+Vector((0, 0, -.05)); b.rock(.24, f, (1, .9, .7), (0, 0, q.x*90+k*40), d, 3, int(a*10)+k)
+    finish('altar', b, floor=None, dist=.8, ang=40)
+    reset(); b = B('Step'); b.box((1.25, .44, .26), (0, 0, -.06), color='#c3bbae', mat='rock', bevel=.035, seg=2, cuts=5, jitter=.012); finish('step', b, floor=-.06, dist=.3, ang=40)
+    reset(); b = B('Lamp'); b.box((.42, .42, .12), (0, 0, .04), color=c, mat='rock', bevel=.03); b.lathe([(.14, .08), (.10, .16), (.085, .62), (.12, .70), (.17, .74), (.17, .78), (0, .78)], color=c, mat='rock', seg=10); b.lathe([(0, .78), (.105, .78), (.12, .84), (.12, 1.0), (.10, 1.06), (0, 1.06)], color='#8ff0ff', mat='glow', seg=8)
+    for i in range(4): a = i/4*2*P+P/4; b.box((.04, .04, .30), (math.cos(a)*.145, math.sin(a)*.145, .92), (0, 0, 45+90*i), color=d, mat='rock', bevel=.006)
+    b.lathe([(0, 1.05), (.27, 1.05), (.29, 1.09), (.17, 1.20), (.05, 1.28), (.045, 1.34), (0, 1.38)], color=c, mat='rock', seg=8); finish('stone_lamp', b, floor=0, dist=.4, ang=35)
+{'mask': mask, 'altar': altar, 'stall': stall, 'dock': dock, 'campfire': campfire, 'lighthouse': lighthouse, 'misc': misc}[sys.argv[-1]]()

@@ -14,6 +14,7 @@ static func font() -> Font: return load("res://assets/fonts/NotoSansCJK.woff2")
 static func bold() -> Font:
 	if _bold == null: _bold = FontVariation.new(); _bold.base_font = font(); _bold.variation_embolden = 0.75
 	return _bold
+static func version() -> String: return "版本 " + str(ProjectSettings.get_setting("application/config/version", "")) ## same number Android shows
 static func lab(text: String, size := 30, col := INK, heavy := false) -> Label:
 	var l := Label.new(); l.text = text; l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", col); l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if heavy: l.add_theme_font_override("font", bold())

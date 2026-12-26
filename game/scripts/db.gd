@@ -1,18 +1,18 @@
 extends Node
-## All game tables. Ring grades, prices and first-layer species follow 設計稿/20261213-1.jpeg; layer 2, ten boats, ten submarines, stars and levels follow 20261213-3 and -4.
+## All game tables. Ring grades, prices and first-layer species follow 設計稿/20261213-1.jpeg; layer 2, ten boats, ten submarines, stars and levels follow 20261213-3 and -4; ring levels, 渡劫 and 渡劫果 follow 202612261055.
 const START_MONEY := 50
 const RINGS := [
 	{name = "白環", a = "#e9f4ff", b = "#b9d8f5", e = "#ffffff", fx = {gain = 0.95}, mult = 1.0, desc = "第一層近海區的生物所凝成的魚環，光色潔白，是所有作業員的起點。"},
-	{name = "黃環", a = "#ffd84a", b = "#ffb01f", e = "#fff3b8", fx = {gain = 0.95}, mult = 1.6, desc = "光色轉暖，環紋開始變得緊密。"},
-	{name = "紫環", a = "#a45cff", b = "#6a2df0", e = "#e3c8ff", fx = {gain = 1.05}, mult = 2.4, desc = "深色海水養出的紫光，環內隱約有脈動。"},
+	{name = "黃環", a = "#fff04a", b = "#f4d400", e = "#fffbd0", fx = {gain = 0.92}, mult = 1.6, desc = "光色轉暖，環紋開始變得緊密。"},
+	{name = "紫環", a = "#9a62ff", b = "#5a3cf5", e = "#ddd0ff", fx = {gain = 1.0}, mult = 2.4, desc = "深色海水養出的紫光，環內隱約有脈動。"},
 	{name = "黑環", a = "#4a4660", b = "#1c1a2b", e = "#b9b4d8", fx = {dark = 0.86, gain = 0.8}, mult = 3.5, desc = "環身吸走周圍的光，只留下一圈冷邊。"},
 	{name = "紅環", a = "#ff3b34", b = "#c20f2a", e = "#ffc0a8", fx = {gain = 1.05}, mult = 5.0, desc = "灼熱的赤紅，力氣遠超過一般魚類。"},
-	{name = "金環", a = "#ffc637", b = "#ff9a1a", e = "#fff6cf", fx = {sheen = 1.0, gain = 1.05}, mult = 7.0, desc = "金屬光澤沿著環紋緩緩掃過。"},
+	{name = "金環", a = "#c97a10", b = "#7a3d06", e = "#ffe08a", fx = {metal = 1.0, sheen = 1.2, dark = 0.94, gain = 1.0}, mult = 7.0, desc = "實心的金屬環，一片片切面輪流反光，邊緣是雙層金線。"},
 	{name = "藍金環", a = "#2f7dff", b = "#ffc845", e = "#ffe9a6", fx = {sheen = 0.8, gain = 1.05}, mult = 10.0, desc = "藍與金分據環身，彼此輪轉。"},
 	{name = "暗赤橘環", a = "#d6431a", b = "#5e1408", e = "#ff9a4a", fx = {dark = 0.55, gain = 1.0}, mult = 14.0, desc = "像餘燼一樣的暗赤橘色，忽明忽滅。"},
 	{name = "綠金環", a = "#2fd07a", b = "#f2c93e", e = "#eaffb8", fx = {sheen = 0.9, gain = 1.0}, mult = 19.0, desc = "翠綠與金光交疊，環紋如鱗。"},
 	{name = "幽冥銀環", a = "#b8cbd8", b = "#5f7f95", e = "#f2fbff", fx = {dark = 0.35, sheen = 1.8, gain = 0.85}, mult = 26.0, desc = "光澤轉冷，帶著特殊的氣息。"},
-	{name = "蝕紫環", a = "#7a2be0", b = "#d45cff", e = "#f0c4ff", fx = {crack = 1.0, dark = 0.5, gain = 0.95}, mult = 35.0, desc = "裂紋中透出紫光，像聲納被扭曲。"},
+	{name = "蝕紫環", a = "#3a0a4e", b = "#ff35d2", e = "#ff8ae6", fx = {crack = 1.0, broken = 1.0, dark = 0.96, gain = 1.0}, mult = 35.0, desc = "環身已經被蝕成黑色的碎片，裂紋中透出桃紫光，像聲納被扭曲。"},
 	{name = "血金環", a = "#c3122b", b = "#ffbf3a", e = "#ffe2a0", fx = {twist = 1.0, sheen = 0.5, dark = 0.3, gain = 1.05}, mult = 47.0, desc = "紅與金交纏，高壓獵場的標誌。"},
 	{name = "極光淵藍環", a = "#0b2fae", b = "#2ff0d0", e = "#a8f4ff", fx = {aurora = 1.0, dark = 0.45, gain = 1.1}, mult = 63.0, desc = "深藍加上流動的光帶，已經接近禁忌層。"},
 	{name = "裂隙彩環", a = "#ffffff", b = "#ffffff", e = "#ffffff", fx = {glitch = 1.0, gain = 1.0}, mult = 85.0, desc = "多色錯位閃爍，視覺干擾極強。"},
@@ -71,6 +71,23 @@ const GEAR := [{id = "mask", name = "潛水鏡", price = 90, desc = "水深 1 �
 const SPEARS := [
 	{name = "手持魚叉", price = 120, power = 1.0, reach = 12.0, desc = "木柄魚叉，下潛時按「叉」射出去，繩子另一頭在你手上。"}, {name = "氣壓魚叉槍", price = 640, power = 1.6, reach = 16.0, desc = "靠壓縮空氣推動，射得更遠、更穩。"},
 	{name = "深水魚叉槍", price = 2200, power = 2.4, reach = 20.0, desc = "金色槍身，深水裡也不會變慢。"} ]
+## 渡劫果: eaten right before 渡劫. ward = 抗雷, rare = chance that the merchant has some on a given day (the sheet skips number 10; gold sits between black and blue-gold as it does for the rings)
+const FRUITS := [
+	{name = "灰色渡劫果", c = "#a7adb2", price = 80, ward = 10, rare = 1.0, desc = "像河邊的石頭，咬下去卻是軟的。最基本的一種，商人每天都有。"}, {name = "白色渡劫果", c = "#f6f3ea", price = 160, ward = 15, rare = 0.85, desc = "梨子的形狀，果肉帶一點靜電，舌頭會麻。"},
+	{name = "綠色渡劫果", c = "#7ccc3c", price = 320, ward = 23, rare = 0.72, desc = "五瓣的青果，酸得讓人站得更穩。"}, {name = "藍色渡劫果", c = "#3f8dff", price = 600, ward = 34, rare = 0.60, desc = "水滴形，切開後裡面真的會流動。"},
+	{name = "紫色渡劫果", c = "#9a55ff", price = 1100, ward = 51, rare = 0.50, desc = "一整串才算一顆，每一粒都替你擋一點雷。"}, {name = "橘色渡劫果", c = "#ff8a24", price = 1900, ward = 76, rare = 0.42, desc = "厚厚的瓣狀果皮，像穿上一件外套。"},
+	{name = "黃色渡劫果", c = "#ffe03a", price = 3200, ward = 114, rare = 0.35, desc = "橫切面是一顆星，雷會沿著稜角滑開。"}, {name = "紅色渡劫果", c = "#ff3f4c", price = 5200, ward = 171, rare = 0.28, desc = "外皮的鱗片會自己豎起來，朝向雷聲的方向。"},
+	{name = "黑色渡劫果", c = "#4a4458", price = 8200, ward = 256, rare = 0.22, desc = "滿身尖刺，縫隙裡還有上一次雷劫留下的餘燼。"}, {name = "金色渡劫果", c = "#ffc02a", price = 13000, ward = 384, rare = 0.17, desc = "硬得像寶石，要含著等它慢慢融化。"},
+	{name = "藍金渡劫果", c = "#2f7dff", price = 20000, ward = 577, rare = 0.13, desc = "金色的藤把藍色的果實緊緊捆住，鬆開就會放電。"}, {name = "粉藍渡劫果", c = "#a9dcff", price = 31000, ward = 865, rare = 0.10, desc = "雲做的果實。吃下去之後，雷會以為你是自己人。"},
+	{name = "全知之眼渡劫果", c = "#29f0d0", price = 47000, ward = 1297, rare = 0.07, desc = "它看得見下一道雷落在哪裡，眨眼的時候最好不要對上視線。"}, {name = "DNA 渡劫果", c = "#ff4fc3", price = 70000, ward = 1946, rare = 0.05, desc = "兩股螺旋線條纏成果實的樣子，吃下去的人會暫時改寫自己。"},
+	{name = "故障渡劫果", c = "#05d9e8", price = 100000, ward = 2919, rare = 0.03, desc = "這顆果實沒有正確載入。雷打在它身上時，常常會忘記要打誰。"} ]
+## 穿戴等級: yellow 5 and purple 15 are given; the steps keep growing by 5 after that (30, 50, 75 ...)
+static func ring_lv(g: int) -> int: return maxi(1, 5 * g * (g - 1) / 2)
+## 提前渡劫: how hard the lightning hits. Grows with the ring and with how many levels are missing
+static func storm(g: int, lv: int) -> float: var need := ring_lv(g); return 9.0 * pow(1.5, g - 2) * (1.0 + 1.5 * clampf(float(need - lv) / need, 0.0, 1.0))
+static func bolts(g: int, lv: int) -> int: return mini(9, g + 3 + (1 if (ring_lv(g) - lv) * 2 > ring_lv(g) else 0))
+static func trial_gain(g: int, lv: int) -> int: return ring_lv(g) + ring_lv(g) - lv ## 成功: + the ring's level, + the levels that were missing
+const VETERAN := {2: 10, 3: 20} ## 老玩家: levels granted once for rings owned before 1.2.0
 const EQUIP_MAX := 8
 const STAR_MAX := 3
 ## 人物等級 (設計稿 page 4): new item 50, already owned 25, ring grade n = 50 + 100(n-1), every star +50; level n needs 200n
@@ -80,7 +97,7 @@ const LV_PULL := 2.0 ## percent 力氣 per level
 const LV_DEPTH := 10.0 ## metres of pressure tolerance per level
 static func xp_need(lv: int) -> int: return 200 * lv
 static func xp_ring(g: int, st: int) -> int: return 50 + 100 * (g - 1) + 50 * st
-static func table(kind: String) -> Array: return {rod = RODS, boat = BOATS, sub = SUBS, gear = GEAR, spear = SPEARS}[kind]
+static func table(kind: String) -> Array: return {rod = RODS, boat = BOATS, sub = SUBS, gear = GEAR, spear = SPEARS, fruit = FRUITS}[kind]
 static func layer_of(depth: float) -> int: return 1 if depth >= LAYERS[0].b else 0
 static func species(depth: float) -> Array: return FISH_ORDER.filter(func(s: String) -> bool: return depth >= FISH[s].d[0] and depth <= FISH[s].d[1])
 static func stars(n: int) -> String: return "★".repeat(n)

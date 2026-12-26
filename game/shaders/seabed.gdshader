@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, shadows_disabled;
 // Sea floor grid that follows the diver; height comes from the shared depth formula
 #include "seabed.gdshaderinc"
-global uniform float sea_time;
+global uniform float sea_time; global uniform float sea_night;
 uniform sampler2D sand_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D sand_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D rock_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D rock_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable; uniform sampler2D caustic_t : filter_linear_mipmap, repeat_enable;
@@ -18,5 +18,5 @@ void fragment() {
 	vec3 sand = sa.rgb * mix(vec3(1.02, 0.94, 0.78), vec3(0.62, 0.66, 0.72), deep); vec3 rock = ra.rgb * mix(vec3(1.05, 1.0, 0.92), vec3(0.62, 0.60, 0.70), deep);
 	vec3 al = mix(sand, rock, rk) * mix(0.75, 1.1, n2.g); vec3 dn = mix(sn, rn, rk) * 2.0 - 1.0; vec3 N = normalize(wn + vec3(dn.x, 0.0, -dn.y) * 0.7);
 	vec2 w = vec2(sin(p.y * 0.8 + sea_time * 0.7), cos(p.x * 0.7 + sea_time * 0.6)) * 0.12; vec3 a = texture(caustic_t, (p + w) * 0.17 + vec2(0.018, 0.011) * sea_time).rgb; vec3 b = texture(caustic_t, (p - w) * 0.13 - vec2(0.013, 0.017) * sea_time).rgb;
-	ALBEDO = al; EMISSION = al * min(a, b) * 2.2 * exp(-d * 0.055); ROUGHNESS = 0.95; SPECULAR = 0.15; NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
+	ALBEDO = al; EMISSION = al * min(a, b) * 2.2 * (1.0 - 0.93 * sea_night) * exp(-d * 0.055); ROUGHNESS = 0.95; SPECULAR = 0.15; NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
 }

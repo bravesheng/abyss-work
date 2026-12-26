@@ -52,6 +52,7 @@ func model(n: String) -> void:
 	elif n.begins_with("spear"): item.basis = Basis(Vector3.BACK, 0.35) * Basis(Vector3.UP, -PI * 0.5) * Basis.from_scale(item.scale * 1.25); yaw = 0.0; sway = true
 	elif n.begins_with("boat"): _pitch = 0.32
 	elif n.begins_with("sub"): _pitch = 0.18; yaw = PI + 0.75; item.scale *= 1.08
+	elif n.begins_with("fruit"): _pitch = 0.16; item.scale *= 0.86; yaw = PI - 0.35 if n == "fruit13" else 0.35; sway = n == "fruit13"
 	elif n == "mask": yaw = PI + 0.4; item.scale *= 0.75
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT: yaw += e.relative.x * 0.009; _v = e.relative.x * 0.009 * 40.0; _pitch = clampf(_pitch + e.relative.y * 0.006, -0.9, 0.9); idle = 0.0; accept_event()

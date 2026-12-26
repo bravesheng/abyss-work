@@ -5,7 +5,7 @@ uniform sampler2D height_tex : filter_linear, repeat_disable; // island height, 
 uniform sampler2D nrm_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D foam_tex : filter_linear_mipmap, repeat_enable;
 uniform float tsize = 240.0;
-uniform vec3 sun_dir = vec3(0.7, 0.6, 0.35);
+global uniform vec3 sky_sun; global uniform vec3 sky_moon; global uniform float sea_night; global uniform float sea_dusk;
 uniform vec3 c_shallow : source_color = vec3(0.10, 0.80, 0.76);
 uniform vec3 c_mid : source_color = vec3(0.02, 0.40, 0.52);
 uniform vec3 c_deep : source_color = vec3(0.010, 0.115, 0.23);
@@ -19,7 +19,7 @@ float ground(vec2 p) {
 	float r = length(p); return mix(h, -30.0 - r * 0.1, smoothstep(96.0, 117.0, max(abs(p.x), abs(p.y))));
 }
 vec3 sky_at(float y) { // same ramp as sky.gdshader, widened because every pixel averages many ripples
-	vec3 c = mix(vec3(0.50, 0.72, 0.84), vec3(0.085, 0.36, 0.74), smoothstep(-0.04, 0.42, y)); c = mix(c, vec3(0.016, 0.115, 0.46), smoothstep(0.25, 0.95, y)); return mix(c, vec3(dot(c, vec3(0.30, 0.45, 0.25))) * vec3(0.55, 0.66, 0.72), gloom * 0.9);
+	vec3 c = mix(vec3(0.50, 0.72, 0.84), vec3(0.085, 0.36, 0.74), smoothstep(-0.04, 0.42, y)); c = mix(c, vec3(0.016, 0.115, 0.46), smoothstep(0.25, 0.95, y)); c = mix(c, mix(vec3(0.52, 0.25, 0.20), vec3(0.07, 0.075, 0.20), smoothstep(0.0, 0.6, y)), sea_dusk * mix(0.80, 0.35, gloom)); c = mix(c, mix(vec3(0.055, 0.105, 0.175), vec3(0.020, 0.045, 0.105), smoothstep(0.0, 0.6, y)), sea_night); return mix(c, vec3(dot(c, vec3(0.30, 0.45, 0.25))) * vec3(0.55, 0.66, 0.72), gloom * mix(0.9, 0.35, sea_night));
 }
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float d = -ground(w.xz); vdepth = d;
@@ -30,7 +30,7 @@ void vertex() {
 }
 void fragment() {
 	vec2 p = wpos.xz; float t = sea_time; float dist = length(wpos - CAMERA_POSITION_WORLD);
-	float d = max(wpos.y - ground(p), 0.0);
+	float d = max(wpos.y - ground(p), 0.0); vec3 sun_dir = normalize(sea_night > 0.5 ? sky_moon : sky_sun); float day = mix(1.0, 0.15, sea_night);
 	// three drifting normal layers, fading the fine ones with distance to keep glitter stable
 	vec2 n1 = texture(nrm_tex, p * 0.19 + vec2(0.030, 0.019) * t).xy * 2.0 - 1.0;
 	vec2 n2 = texture(nrm_tex, vec2(p.y, -p.x) * 0.043 + vec2(-0.011, 0.012) * t).xy * 2.0 - 1.0;
@@ -70,10 +70,10 @@ void fragment() {
 	}
 	foam = clamp(foam, 0.0, 1.0);
 	float shade = 0.55 + 0.45 * clamp(dot(n, sun_dir), 0.0, 1.0);
-	body = mix(body, body * vec3(0.55, 0.50, 0.52), gloom); sss *= 1.0 - gloom * 0.6;
+	body = mix(body, body * vec3(0.55, 0.50, 0.52), gloom); sss *= 1.0 - gloom * 0.6; body = mix(body, body * vec3(0.92, 0.50, 0.52), sea_dusk) * day; sss *= mix(vec3(1.0), vec3(1.5, 0.75, 0.55), sea_dusk) * day;
 	vec3 emi = (body * shade + sss) * (1.0 - fr) * 0.94 + sky_at(R.y) * fr;
 	ALBEDO = mix(vec3(0.0), vec3(0.92, 0.97, 0.98), foam);
-	EMISSION = emi * (1.0 - foam) + vec3(0.42, 0.52, 0.56) * foam;
+	EMISSION = emi * (1.0 - foam) + mix(vec3(0.42, 0.52, 0.56), vec3(0.50, 0.36, 0.34), sea_dusk) * mix(1.0, 0.09, sea_night) * foam;
 	ROUGHNESS = mix(mix(0.11, 0.22, smoothstep(20.0, 420.0, dist)), 0.75, foam); METALLIC = 0.0; SPECULAR = mix(0.55, 0.2, foam);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALPHA = (1.0 - inside) * clamp(max(1.0 - exp(-pathl * 0.80), max(fr * 1.3, foam)), 0.0, 1.0) * smoothstep(0.0, 0.05, d + foam * 0.03);

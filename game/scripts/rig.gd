@@ -2,7 +2,7 @@ class_name Rig extends Node3D
 ## Procedural animation for the jointed toy-like characters.
 var j := {}
 var rest := {}
-var mode := "idle" ## idle, move, air, swim, sit, cast, wait, reel, hold, merchant
+var mode := "idle" ## idle, move, air, swim, sit, cast, wait, reel, hold, merchant, eat, brace, kneel, cheer
 var speed := 0.0
 var t := 0.0
 var pull := 0.0 ## 0..1 strain while fighting
@@ -35,6 +35,11 @@ func _process(dt: float) -> void:
 		"reel":
 			var s := pull; a.Torso = Vector3(0.10 + s * 0.28 + kick * 0.10 + sin(t * 17.0) * 0.012 * s, 0.10, sin(t * 5.0) * 0.05 * s); a.ArmUR = Vector3(0.95 + s * 0.25 + kick * 0.2, 0, 0.0); a.ArmLR.x = 0.85 + kick * 0.25; a.ArmUL = Vector3(0.8 + 0.12 * sin(t * 15.0), 0, 0.26); a.ArmLL.x = 1.15 + 0.22 * cos(t * 15.0); a.LegUL = Vector3(0.42, 0, -0.14); a.LegUR = Vector3(-0.22, 0, 0.14); a.LegLL.x = -0.35; a.LegLR.x = -0.2; hip.y = -0.05 - s * 0.03; a.Head.x = -0.10
 		"hold": a.ArmUL = Vector3(1.2, 0, 0.12); a.ArmUR = Vector3(1.2, 0, -0.12); a.ArmLL.x = 0.7; a.ArmLR.x = 0.7; a.Torso.x = 0.06; a.Head.x = 0.12
+		"eat": var ch := sin(t * 9.0); a.ArmUR = Vector3(1.05, 0, -0.42); a.ArmLR.x = 1.75 + ch * 0.07; a.ArmUL = Vector3(0.5, 0, 0.16); a.ArmLL.x = 1.0; a.Head = Vector3(0.05 + ch * 0.05, 0, 0); a.Torso.x = 0.04
+		"brace": # arms crossed over the head, knees bent; every bolt pushes the body down
+			a.ArmUL = Vector3(2.95 - kick * 0.25, 0, -0.30); a.ArmUR = Vector3(2.95 - kick * 0.25, 0, 0.30); a.ArmLL.x = 0.40 + kick * 0.4; a.ArmLR.x = 0.40 + kick * 0.4; a.LegUL = Vector3(0.42 + kick * 0.3, 0, -0.26); a.LegUR = Vector3(0.12 + kick * 0.3, 0, 0.26); a.LegLL.x = -0.55 - kick * 0.45; a.LegLR.x = -0.40 - kick * 0.45; hip.y = -0.05 - kick * 0.10; a.Torso = Vector3(-0.06 - kick * 0.16 + sin(t * 19.0) * 0.010, 0, 0); a.Head.x = 0.28
+		"kneel": a.LegUL.x = 1.45; a.LegLL.x = -1.55; a.LegUR.x = -0.12; a.LegLR.x = -1.60; hip.y = -0.36; a.Torso = Vector3(-0.42 + br * 0.04, 0, 0.05); a.Head.x = -0.32 + br * 0.03; a.ArmUL = Vector3(0.75, 0, 0.05); a.ArmLL.x = 0.75; a.ArmUR = Vector3(0.25, 0, 0.08); a.ArmLR.x = 0.15
+		"cheer": var up := absf(sin(t * 4.4)); a.ArmUL = Vector3(2.75, 0, -0.38 - up * 0.10); a.ArmUR = Vector3(2.75, 0, 0.38 + up * 0.10); a.ArmLL.x = 0.25; a.ArmLR.x = 0.25; hip.y = up * 0.10 - 0.03; a.LegLL.x = -0.35 * (1.0 - up); a.LegLR.x = -0.35 * (1.0 - up); a.Head.x = 0.20
 		"merchant": var wv := smoothstep(0.55, 0.9, sin(t * 0.55)); a.Torso = Vector3(-0.04 + br * 0.015, sin(t * 0.5) * 0.10, 0); a.ArmUL = Vector3(0.55, 0, -0.18); a.ArmLL.x = 1.05; a.ArmUR = Vector3(0.55 + wv * 1.9, 0, 0.18 + wv * 0.35); a.ArmLR.x = 1.05 - wv * 0.35 + wv * sin(t * 9.0) * 0.28; a.Head = Vector3(-0.05 + br * 0.02, look + sin(t * 0.7) * 0.12, sin(t * 0.9) * 0.04)
 	var kf := 1.0 - exp(-dt * (22.0 if mode in ["reel", "cast"] else 13.0))
 	for n: String in a:
