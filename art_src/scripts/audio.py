@@ -89,4 +89,42 @@ for b in range(8):
         rt = (38, 38, 41, 36, 38, 38, 34, 36)[b]; 
         if s % 2 == 0: t = T(.2); add(x, p, filt(np.sign(np.sin(2*np.pi*m2f(rt)*t))*np.exp(-t*12), None, 520), .30)
         add(x, p, mallet(m2f((62, 69, 65, 69, 62, 70, 65, 69, 62, 69, 67, 69, 65, 70, 67, 65)[s]+(rt-38 if b in (2, 3, 6, 7) else 0)), .5, .6), .13)
-w = verb(x, 1.1, .16); save('mus_fight', loopify(w, int(L*SR)), .62); print('audio ok')
+w = verb(x, 1.1, .16); save('mus_fight', loopify(w, int(L*SR)), .62); 
+# ---- diving update: underwater loops, submarine, pressure, distant things
+n = SR*12; t = np.arange(n)/SR; ch = []
+for c in (0, 1): a = pn(n, 60+c, 30, 220); b = pn(n, 70+c, 240, 900); e = .6+.4*np.sin(2*np.pi*t/6+c); ch.append(a/a.std()*.7*e+b/b.std()*.10)
+save('amb_under', np.stack(ch, 1), .5)
+n = SR*20; t = np.arange(n)/SR; ch = []
+for c in (0, 1): a = pn(n, 80+c, 18, 70); x = a/a.std()*(.5+.5*np.sin(2*np.pi*t/10+c*.6)); x += .5*np.sin(2*np.pi*36.7*t+2.0*np.sin(2*np.pi*t/20*3))*(.5+.5*np.sin(2*np.pi*t/20*2+c))+.28*np.sin(2*np.pi*55.05*t+1.4*np.sin(2*np.pi*t/20*5+c))*(.5+.5*np.sin(2*np.pi*t/20*3)); ch.append(x)
+save('amb_deep', np.stack(ch, 1), .6)
+n = SR*4; t = np.arange(n)/SR; k = np.sin(2*np.pi*48*t+.6*np.sin(2*np.pi*3*t))+.5*np.sin(2*np.pi*96*t)+.22*np.sin(2*np.pi*192*t+.8*np.sin(2*np.pi*12*t)); b = pn(n, 90, 200, 900); save('sub_hum', k+.35*b/b.std(), .4)
+n = int(SR*1.0); x = np.zeros(n); t = T(.32)
+for o, g in ((.02, 1), (.30, .7)): y = sweep(t, 62*(1+.9*np.exp(-t*30)))*env(t, .006, .07)*g; x[int(o*SR):int(o*SR)+len(y)] += y
+save('heart', x, .85)
+def bub(f, d=.09): t = T(d); return sweep(t, f*(1+.55*t/d))*env(t, .006, d*.35)
+x = np.zeros(int(SR*1.5)); r = np.random.default_rng(31)
+for k in range(17): add(x, .03+k*.055+r.random()*.05, bub(r.uniform(240, 760), r.uniform(.06, .13)), r.uniform(.3, 1)*(1-k/24))
+b = filt(nz(1.5), 180, 700); t = T(1.5); save('bubble', x+.35*b*env(t, .15, .35), .6)
+t = T(2.4); save('ping', verb(np.sin(2*np.pi*(1020-6*t)*t)*np.exp(-t*2.6)*np.minimum(t/.008, 1), 3., .5, 5, 2600), .5)
+t = T(3.4); f = 58+16*np.sin(2*np.pi*.31*t+.6)+7*np.sin(2*np.pi*1.3*t); x = sum(np.sin(h*2*np.pi*np.cumsum(f)/SR+h)/h**.9 for h in range(1, 9)); g = filt(nz(3.4), 60, 380); save('groan', verb(filt(x*(.6+.5*np.sin(2*np.pi*7.3*t)*np.sin(2*np.pi*.7*t))+.8*g/g.std()*.4, 40, 620)*np.minimum(t/.7, 1)*np.minimum((3.4-t)/1.1, 1), 3.2, .5, 6, 1500), .75)
+t = T(4.2); f = 210+150*np.exp(-((t-1.5)/.8)**2)-60*np.minimum(t/4.2, 1)+4*np.sin(2*np.pi*5.2*t); save('call', verb(filt(sum(np.sin(h*2*np.pi*np.cumsum(f)/SR)/h**1.7 for h in (1, 2, 3)), 100, 1200)*np.exp(-((t-1.8)/1.05)**2), 4.5, .72, 7, 1300), .5)
+x = np.zeros(int(SR*2.2)); t = T(.4); kn = sweep(t, 96*(1+1.2*np.exp(-t*60)))*env(t, .002, .07)+.35*filt(nz(.4), 200, 1300)*env(t, .001, .02)+.25*np.sin(2*np.pi*417*t)*env(t, .001, .09); [add(x, o, kn, g) for o, g in ((.05, .8), (.55, .9), (1.05, 1))]; save('knock', verb(x, 2.4, .35, 8, 1800), .85)
+t = T(2.6); x = np.zeros_like(t); r = np.random.default_rng(41); o = .1
+while o < 2.1: d = r.uniform(.09, .26); tt = T(d); c = r.uniform(900, 2600); v = filt(r.normal(size=len(tt)), c*.8, c*1.25)+.5*filt(r.normal(size=len(tt)), 3200, 5600); add(x, o, v/v.std()*np.sin(np.pi*tt/d)**1.4, r.uniform(.3, 1)); o += d*r.uniform(.75, 1.5)
+save('whisper', verb(x*np.minimum(t/.4, 1)*np.minimum((2.6-t)/.8, 1), 2.6, .55, 9, 5200), .5)
+t = T(.8); save('harpoon', filt(nz(.8), 300, 4200)*env(t, .002, .05)+sweep(t, 150+900*np.exp(-t*30))*env(t, .001, .05)+.35*filt(nz(.8), 600, 2400)*np.exp(-((t-.16)/.11)**2)+.3*np.sin(2*np.pi*880*t)*env(t, .001, .12), .75)
+t = T(1.3); save('ink', verb(filt(nz(1.3), 60, 700)*env(t, .03, .30)+sweep(t, 170*np.exp(-t*2.2)+40)*env(t, .01, .28)*.8, 1.6, .3, 10, 1500), .7)
+t = T(.6); save('whoosh', filt(nz(.6), 160, 1300)*np.exp(-((t-.2)/.11)**2), .55)
+t = T(1.1); rise = sweep(t, 220*2**(t/1.1*2.2))*(t/1.1)**1.5*.35+filt(nz(1.1), 800, 7000)*(t/1.1)**3*.3; x = np.zeros(int(SR*3.6)); add(x, 0, rise*np.minimum((1.1-t)/.04, 1)); [add(x, 1.06+i*.035, bell(m2f(m), 2.4), .55) for i, m in enumerate((69, 76, 81, 85, 88, 93))]; add(x, 1.06, drum(70, .6), .6); save('merge', verb(x, 2.4, .32), .8)
+save('levelup', verb(arp([62, 66, 69, 74, 78, 81, 86], .075, bell, 2.2)+0, 2.2, .3), .7)
+# deep: slow dark pads, a detuned music-box figure, far booms
+L = 64.; x = np.zeros(int((L+9)*SR)); CH = ((26, 38, 45, 52, 53), (24, 36, 43, 51, 55), (22, 34, 46, 50, 53), (21, 33, 45, 49, 56))
+for k in range(8): add(x, k*8, pad(CH[k % 4], 8, 3., 4., 420), .85)
+for k in range(8): add(x, k*8+.3, drum(38, 2.2), .55); add(x, k*8+4.8, drum(33, 2.0), .28)
+r = np.random.default_rng(52); fig = (74, 77, 81, 80, 77, 73, 74, 69)
+for k in range(4):
+    for i, m in enumerate(fig):
+        if r.random() < .82: add(x, k*16+2.2+i*1.02+r.uniform(-.03, .06), mallet(m2f(m-.18*(i % 3 == 1)-(12 if k % 2 else 0)), 2.6, .22), .16)
+for k in range(5): t = T(5.); add(x, 6+k*12.4, filt(np.sin(2*np.pi*np.cumsum(m2f(86-k)-3.4*t*2)/SR)*np.exp(-((t-2.2)/1.0)**2), None, 1500), .05)
+b = pn(len(x), 97, 20, 90); add(x, 0, b/b.std()*(.5+.5*np.sin(np.arange(len(x))/SR*2*np.pi/16)), .16); w = verb(x, 5., .5, 11, 2200); save('mus_deep', loopify(w, int(L*SR)), .6)
+print('audio ok')

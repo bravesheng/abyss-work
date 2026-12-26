@@ -1,5 +1,5 @@
 extends Node
-## All game tables. Ring grades, prices and first-layer species follow 設計稿/20261213-1.jpeg.
+## All game tables. Ring grades, prices and first-layer species follow 設計稿/20261213-1.jpeg; layer 2, ten boats, ten submarines, stars and levels follow 20261213-3 and -4.
 const START_MONEY := 50
 const RINGS := [
 	{name = "白環", a = "#e9f4ff", b = "#b9d8f5", e = "#ffffff", fx = {gain = 0.95}, mult = 1.0, desc = "第一層近海區的生物所凝成的魚環，光色潔白，是所有作業員的起點。"},
@@ -19,23 +19,77 @@ const RINGS := [
 	{name = "歸墟黑金環", a = "#2a2110", b = "#0a0806", e = "#ffcf5a", fx = {void_k = 1.0, dark = 0.97, gain = 1.0}, mult = 120.0, desc = "吞光的黑底加上細金邊，終局的頂點。"} ]
 ## stat: 魚環裝備後強化的能力
 const STATS := {pull = {name = "力氣", unit = "%", desc = "每次點擊拉得更多"}, guard = {name = "堅守", unit = "%", desc = "魚拉走的力道變小"}, agile = {name = "敏捷", unit = "%", desc = "跑步與行船更快"}, sense = {name = "感應", unit = "%", desc = "魚更快上鉤"}, burst = {name = "爆發", unit = "%", desc = "點擊有機會打出三倍力"}}
+## 近海 and 外海: going far and diving deep reach the same layer, so both use one name (設計稿 page 3)
+const LAYERS := [{name = "第一層　近海區", short = "近海區", a = 0.0, b = 200.0, r = 430.0}, {name = "第二層　外海區", short = "外海區", a = 200.0, b = 1000.0, r = 1500.0}]
+## d: depth range. swim: mid = open water, floor = stays on the sea bed. show: length in metres on screen
 const FISH := {
-	shrimp = {name = "白蝦", str = 0.62, price = 7, d = [4, 90], w = 34, len = [12, 23], show = 0.62, stat = "agile", sv = 5.0, ring = 1, layer = 1, dish = "鹽烤白蝦", desc = "群居在淺水沙地，力氣小，適合練習拉竿。", tint = "#cfe6ff"},
-	mackerel = {name = "鯖魚", str = 0.95, price = 11, d = [15, 200], w = 32, len = [24, 48], show = 0.95, stat = "pull", sv = 7.0, ring = 1, layer = 1, dish = "味噌鯖魚", desc = "背上有虎斑，成群快速游動，咬鉤後會左右衝刺。", tint = "#7fd0e8"},
-	crab = {name = "岩蟹", str = 1.25, price = 17, d = [6, 70], w = 20, len = [10, 19], show = 0.72, stat = "guard", sv = 8.0, ring = 1, layer = 1, dish = "岩蟹湯", desc = "緊抓礁石不放，拉起來很沉，靠近東側礁岩較多。", tint = "#ffb48a"},
-	flounder = {name = "比目魚", str = 1.5, price = 24, d = [40, 200], w = 17, len = [32, 66], show = 1.0, stat = "sense", sv = 9.0, ring = 1, layer = 1, dish = "香煎比目魚", desc = "兩眼同側，貼著海底埋伏，起竿時會用身體壓水。", tint = "#d8c49a"},
-	bream = {name = "帶刺紅鯛", str = 2.05, price = 42, d = [90, 200], w = 10, len = [38, 82], show = 1.0, stat = "burst", sv = 6.0, ring = 1, layer = 1, dish = "紅鯛鍋", desc = "第一層力氣最大的魚，背鰭硬刺根根豎起。", tint = "#ff9a86"} }
-const FISH_ORDER := ["shrimp", "mackerel", "crab", "flounder", "bream"]
+	shrimp = {name = "白蝦", str = 0.62, price = 7, d = [4, 90], w = 34, len = [12, 23], show = 0.62, stat = "agile", sv = 5.0, ring = 1, layer = 1, dish = "鹽烤白蝦", desc = "群居在淺水沙地，力氣小，適合練習拉竿。", tint = "#cfe6ff", swim = "floor", v = 0.9},
+	mackerel = {name = "鯖魚", str = 0.95, price = 11, d = [15, 200], w = 32, len = [24, 48], show = 0.95, stat = "pull", sv = 7.0, ring = 1, layer = 1, dish = "味噌鯖魚", desc = "背上有虎斑，成群快速游動，咬鉤後會左右衝刺。", tint = "#7fd0e8", swim = "mid", v = 2.6, school = 5},
+	crab = {name = "岩蟹", str = 1.25, price = 17, d = [6, 70], w = 20, len = [10, 19], show = 0.72, stat = "guard", sv = 8.0, ring = 1, layer = 1, dish = "岩蟹湯", desc = "緊抓礁石不放，拉起來很沉，靠近東側礁岩較多。", tint = "#ffb48a", swim = "floor", v = 0.35},
+	flounder = {name = "比目魚", str = 1.5, price = 24, d = [40, 200], w = 17, len = [32, 66], show = 1.0, stat = "sense", sv = 9.0, ring = 1, layer = 1, dish = "香煎比目魚", desc = "兩眼同側，貼著海底埋伏，起竿時會用身體壓水。", tint = "#d8c49a", swim = "floor", v = 0.6},
+	bream = {name = "帶刺紅鯛", str = 2.05, price = 42, d = [90, 200], w = 10, len = [38, 82], show = 1.0, stat = "burst", sv = 6.0, ring = 1, layer = 1, dish = "紅鯛鍋", desc = "第一層力氣最大的魚，背鰭硬刺根根豎起。", tint = "#ff9a86", swim = "mid", v = 1.5},
+	jack = {name = "外海竹筴魚", str = 2.3, price = 55, d = [200, 480], w = 30, len = [34, 62], show = 1.05, stat = "agile", sv = 7.0, ring = 2, layer = 2, dish = "炸竹筴魚", desc = "側線上一排硬鱗像鋸齒，成群守在大陸棚的邊緣。", tint = "#ffe08a", swim = "mid", v = 3.0, school = 5},
+	angler = {name = "黑口鮟鱇幼體", str = 2.5, price = 68, d = [300, 700], w = 22, len = [12, 26], show = 0.95, stat = "sense", sv = 10.0, ring = 2, layer = 2, dish = "鮟鱇肝湯", desc = "還沒長大就有整口長牙。黑暗裡先看到的，永遠是那盞小燈。", tint = "#c79a78", swim = "mid", v = 0.7, glow = 2.6},
+	glass = {name = "玻璃魷魚", str = 2.7, price = 82, d = [230, 600], w = 20, len = [28, 64], show = 1.2, stat = "burst", sv = 6.5, ring = 2, layer = 2, dish = "透抽刺身", desc = "身體像吹出來的玻璃，內臟浮在半空中，照到燈才看得見。", tint = "#bdf2ff", swim = "mid", v = 1.6, glow = 2.0, see = 1.0},
+	slope = {name = "斜坡帶鯛", str = 3.0, price = 98, d = [240, 560], w = 17, len = [42, 88], show = 1.2, stat = "pull", sv = 9.0, ring = 2, layer = 2, dish = "帶鯛鹽釜燒", desc = "沿著海底斜坡巡游，身上的深色橫帶像一道道刻度。", tint = "#ffcf7a", swim = "mid", v = 1.8},
+	grouper = {name = "沉木石斑", str = 3.5, price = 125, d = [380, 850], w = 12, len = [70, 160], show = 1.75, stat = "guard", sv = 11.0, ring = 2, layer = 2, dish = "清蒸石斑", desc = "長年守著沉船，連皮膚都長成木頭的紋路，不動的時候沒人認得出來。", tint = "#d8a46a", swim = "mid", v = 0.9},
+	eel = {name = "白化盲鰻", str = 3.9, price = 170, d = [480, 1000], w = 9, len = [80, 190], show = 1.8, stat = "guard", sv = 12.0, ring = 3, layer = 2, dish = "蒲燒白鰻", desc = "沒有眼睛的位置，還留著眼皮的皺褶。牠總是知道你在哪裡。", tint = "#e8c8ff", swim = "mid", v = 1.4},
+	lantern = {name = "燈籠帶魚", str = 4.3, price = 215, d = [420, 950], w = 8, len = [90, 210], show = 2.2, stat = "sense", sv = 13.0, ring = 3, layer = 2, dish = "帶魚米粉", desc = "提著一盞燈籠的帶魚。燈一亮一滅，像是有人在前面帶路。", tint = "#c9a8ff", swim = "mid", v = 1.3, glow = 3.4, light = "#ff9a3c"},
+	cuttle = {name = "複眼烏賊", str = 4.8, price = 270, d = [560, 1000], w = 6, len = [45, 120], show = 1.55, stat = "burst", sv = 8.5, ring = 3, layer = 2, dish = "墨汁燉飯", desc = "幾百隻眼睛同時看著你。噴出的墨汁不會散開，會慢慢拼成一張人臉。", tint = "#d98aff", swim = "mid", v = 1.7, glow = 1.5},
+	mimic = {name = "擬態章魚", str = 5.2, price = 330, d = [620, 1000], w = 5, len = [60, 150], show = 1.5, stat = "agile", sv = 12.0, ring = 3, layer = 2, dish = "章魚燒", desc = "平常是海底的一塊石頭。數一數石頭的數量，每次都不一樣。", tint = "#b48aff", swim = "floor", v = 1.2, glow = 2.0},
+	diver = {name = "蒼白潛水員魚", str = 6.2, price = 480, d = [750, 1000], w = 2.4, len = [170, 230], show = 2.4, stat = "pull", sv = 14.0, ring = 3, layer = 2, dish = "無名湯", desc = "作業員之間流傳的怪談：深處有一個還在工作的潛水員，背對牠的時候，牠會靠近。", tint = "#d8ccff", swim = "mid", v = 0.8, glow = 3.0} }
+const FISH_ORDER := ["shrimp", "mackerel", "crab", "flounder", "bream", "jack", "angler", "glass", "slope", "grouper", "eel", "lantern", "cuttle", "mimic", "diver"]
 const RODS := [
 	{name = "竹製魚竿", price = 30, power = 1.0, desc = "商人的入門竿，竹節清楚，手感實在。"}, {name = "玻纖魚竿", price = 180, power = 1.35, desc = "竿身有彈性，能吃住魚的衝刺。"},
 	{name = "碳纖魚竿", price = 520, power = 1.8, desc = "又輕又硬，每一下都拉得更遠。"}, {name = "深淵重竿", price = 1400, power = 2.5, desc = "為更深的海層準備的重型竿，金環導眼。"} ]
+## range: distance from the island this hull handles at full speed; beyond it the boat only gets slower
+## stand: working spot while fishing (x is mirrored towards the fish), up: waterline to model origin
 const BOATS := [
-	{name = "小木船", price = 20, speed = 6.5, half = 1.75, model = "boat1", seat = Vector3(0, -0.03, 0.9), stand = Vector3(0, -0.24, 0.25), desc = "六片木板拼成的小船，撐得住近海的浪。"},
-	{name = "馬達艇", price = 380, speed = 10.5, half = 2.3, model = "boat2", seat = Vector3(0, 0.12, 0.42), stand = Vector3(0, -0.22, -1.2), desc = "裝上船外機，往返漁場快很多。"},
-	{name = "深海作業船", price = 1600, speed = 13.5, half = 3.3, model = "boat3", seat = Vector3(0, -0.17, 0.35), stand = Vector3(0, -0.17, 1.5), desc = "有駕駛艙與絞盤的作業船，能穩穩停在外海。"} ]
-const GEAR := [{id = "mask", name = "潛水鏡", price = 90, desc = "戴上後能看見水面下的魚影，靠近魚影下竿更容易上鉤。"}]
-const EQUIP_MAX := 5
-static func ring_label(r: Dictionary) -> String: return "%s%s" % [Db.FISH[r.sp].name, Db.RINGS[r.g - 1].name]
-static func ring_value(r: Dictionary) -> float: return Db.FISH[r.sp].sv * r.q * Db.RINGS[r.g - 1].mult
-static func ring_price(r: Dictionary) -> int: return int(round(Db.FISH[r.sp].price * 1.3 * r.q * Db.RINGS[r.g - 1].mult))
+	{name = "小木船", price = 20, speed = 6.5, range = 260.0, half = 1.75, beam = 0.71, up = 0.17, model = "boat1", seat = Vector3(0, -0.03, 0.9), stand = Vector3(0, -0.24, 0.25), desc = "六片木板拼成的小船，撐得住近海的浪。"},
+	{name = "馬達艇", price = 380, speed = 10.5, range = 430.0, half = 2.3, beam = 0.875, up = 0.20, model = "boat2", seat = Vector3(0, 0.12, 0.42), stand = Vector3(0, -0.22, -1.2), desc = "裝上船外機，往返漁場快很多。"},
+	{name = "深海作業船", price = 1600, speed = 13.5, range = 620.0, half = 3.3, beam = 1.25, up = 0.30, model = "boat3", seat = Vector3(0, -0.17, 0.35), stand = Vector3(0.55, -0.17, 1.6), desc = "有駕駛艙與絞盤的作業船，能穩穩停在外海。"},
+	{name = "巡釣艇", price = 3200, speed = 15.5, range = 760.0, half = 3.8, beam = 1.3, up = 0.34, model = "boat4", seat = Vector3(0, 1.13, -0.80), stand = Vector3(0.80, -0.14, 2.35), desc = "站在飛橋上開船，視野最好，兩側伸出長長的釣竿架。"},
+	{name = "雙體探勘船", price = 5400, speed = 17.5, range = 900.0, half = 4.3, beam = 0.30, up = 0.36, model = "boat5", seat = Vector3(0, 1.42, -0.1), stand = Vector3(1.30, 0.10, 0.9), desc = "兩個船身並排，浪再大也不太搖，屋頂鋪滿太陽能板。"},
+	{name = "拖網作業船", price = 8600, speed = 19.0, range = 1040.0, half = 4.7, beam = 1.6, up = 0.46, model = "boat6", seat = Vector3(0, 2.28, -2.3), stand = Vector3(1.15, -0.20, 1.75), desc = "綠色船身的老牌漁船，船尾門架可以吊起整張網。"},
+	{name = "遠洋延繩船", price = 13000, speed = 21.0, range = 1180.0, half = 5.4, beam = 1.7, up = 0.50, model = "boat7", seat = Vector3(0.5, 2.32, -1.35), stand = Vector3(1.30, -0.22, 3.5), desc = "兩排集魚燈整夜亮著，從很遠的地方就看得到。"},
+	{name = "海洋研究船", price = 19500, speed = 23.0, range = 1320.0, half = 6.0, beam = 1.85, up = 0.54, model = "boat8", seat = Vector3(0.5, 3.42, -2.1), stand = Vector3(1.40, -0.22, 2.6), desc = "雷達、吊臂和無人探測器都帶齊了。"},
+	{name = "破冰探險船", price = 29000, speed = 25.0, range = 1450.0, half = 6.7, beam = 2.1, up = 0.62, model = "boat9", seat = Vector3(0.9, 3.54, -2.1), stand = Vector3(1.60, -0.26, 2.6), desc = "厚重的紅色船首，能推開擋在前面的任何東西。"},
+	{name = "深淵母艦", price = 45000, speed = 28.0, range = 1700.0, half = 7.5, beam = 2.35, up = 0.68, model = "boat10", seat = Vector3(0, 3.52, -2.6), stand = Vector3(1.80, -0.28, 1.2), desc = "黑色船身鑲著金邊，船尾吊著自己的潛水艇。"} ]
+## 潛水艇: depth = hull limit in metres, power / reach = 機械魚叉
+const SUBS := [
+	{name = "圓泡一號", price = 1800, depth = 320.0, speed = 7.0, power = 1.9, reach = 20.0, L = 2.7, R = 0.82, dome = 1.04, model = "sub1", desc = "像金魚缸一樣的單人小艇，第一次離開陽光就靠它。"},
+	{name = "黃蜂號", price = 3000, depth = 420.0, speed = 8.0, power = 2.2, reach = 21.0, L = 3.1, R = 0.86, dome = 1.0, model = "sub2", desc = "黃黑條紋的靈活小艇，兩側多了浮力艙。"},
+	{name = "潛盾號", price = 4800, depth = 540.0, speed = 8.8, power = 2.6, reach = 22.0, L = 3.4, R = 0.92, dome = 0.98, model = "sub3", desc = "外殼加了三道環形肋骨，專門用來對付水壓。"},
+	{name = "灰鯨號", price = 7600, depth = 680.0, speed = 10.0, power = 3.0, reach = 24.0, L = 4.0, R = 0.96, dome = 0.98, model = "sub4", desc = "有側鰭和尾舵，游起來像一頭安靜的鯨。"},
+	{name = "赤潮號", price = 11500, depth = 820.0, speed = 11.0, power = 3.5, reach = 25.0, L = 4.2, R = 1.0, dome = 0.98, model = "sub5", desc = "四具推進器，能在急流裡停在原地。"},
+	{name = "夜光號", price = 17000, depth = 1000.0, speed = 12.5, power = 4.1, reach = 27.0, L = 4.5, R = 1.0, dome = 1.0, model = "sub6", desc = "艇身的冷光條可以騙過會發光的生物，能到第二層的底部。"},
+	{name = "白堊號", price = 25000, depth = 1400.0, speed = 13.5, power = 4.8, reach = 28.0, L = 4.9, R = 1.12, dome = 0.98, model = "sub7", desc = "研究單位退役的深潛艇，船殼厚得敲不出聲音。"},
+	{name = "雙核號", price = 36000, depth = 2000.0, speed = 14.5, power = 5.6, reach = 30.0, L = 4.6, R = 0.86, dome = 1.02, twin = 0.98, model = "sub8", desc = "兩個耐壓艙並排，就算一邊停電也回得來。"},
+	{name = "鋼鯊號", price = 52000, depth = 3500.0, speed = 17.0, power = 6.6, reach = 32.0, L = 5.9, R = 1.10, dome = 0.98, model = "sub9", desc = "速度最快的潛水艇，背鰭切開水流幾乎沒有聲音。"},
+	{name = "深淵號", price = 78000, depth = 6000.0, speed = 18.0, power = 8.0, reach = 35.0, L = 6.4, R = 1.24, dome = 1.0, model = "sub10", desc = "為還沒有人到過的海層打造，紫色的光來自艇殼本身。"} ]
+const GEAR := [{id = "mask", name = "潛水鏡", price = 90, desc = "水深 1 公尺起就能下潛。戴著也能看見水面下的魚影，靠近魚影下竿更容易上鉤。"}]
+const SPEARS := [
+	{name = "手持魚叉", price = 120, power = 1.0, reach = 12.0, desc = "木柄魚叉，下潛時按「叉」射出去，繩子另一頭在你手上。"}, {name = "氣壓魚叉槍", price = 640, power = 1.6, reach = 16.0, desc = "靠壓縮空氣推動，射得更遠、更穩。"},
+	{name = "深水魚叉槍", price = 2200, power = 2.4, reach = 20.0, desc = "金色槍身，深水裡也不會變慢。"} ]
+const EQUIP_MAX := 8
+const STAR_MAX := 3
+## 人物等級 (設計稿 page 4): new item 50, already owned 25, ring grade n = 50 + 100(n-1), every star +50; level n needs 200n
+const XP_NEW := 50
+const XP_AGAIN := 25
+const LV_PULL := 2.0 ## percent 力氣 per level
+const LV_DEPTH := 10.0 ## metres of pressure tolerance per level
+static func xp_need(lv: int) -> int: return 200 * lv
+static func xp_ring(g: int, st: int) -> int: return 50 + 100 * (g - 1) + 50 * st
+static func table(kind: String) -> Array: return {rod = RODS, boat = BOATS, sub = SUBS, gear = GEAR, spear = SPEARS}[kind]
+static func layer_of(depth: float) -> int: return 1 if depth >= LAYERS[0].b else 0
+static func species(depth: float) -> Array: return FISH_ORDER.filter(func(s: String) -> bool: return depth >= FISH[s].d[0] and depth <= FISH[s].d[1])
+static func stars(n: int) -> String: return "★".repeat(n)
+static func ring_name(g: int, st: int) -> String: return RINGS[g - 1].name + (" " + stars(st) if st > 0 else "")
+static func ring_label(r: Dictionary) -> String: return "%s%s" % [Db.FISH[r.sp].name, ring_name(r.g, r.get("st", 0))]
+## strength of each grade; stars climb smoothly towards the next one. Price keeps using RINGS.mult
+const POWER := [1.0, 2.4, 5.0, 9.0, 15.0, 24.0, 37.0, 55.0, 80.0, 115.0, 160.0, 220.0, 300.0, 400.0, 550.0]
+const CAPS := {agile = 100.0, burst = 40.0}
+static func grade_mult(g: int, st: int) -> float: var a: float = POWER[g - 1]; var b: float = POWER[g] if g < 15 else a * 1.5; return a * pow(b / a, st / 3.4)
+static func ring_value(r: Dictionary) -> float: var n: int = FISH[r.sp].ring - 1; return FISH[r.sp].sv * r.q * grade_mult(r.g, r.get("st", 0)) / POWER[n] * pow(RINGS[n].mult, 0.8)
+static func ring_price(r: Dictionary) -> int: return int(round(maxf(Db.FISH[r.sp].price * 1.3 * r.q * Db.RINGS[r.g - 1].mult / RINGS[FISH[r.sp].ring - 1].mult * pow(RINGS[FISH[r.sp].ring - 1].mult, 0.5), r.get("w", 0.0)))) ## w: what went into a merged ring
 static func fish_price(f: Dictionary) -> int: return int(round(Db.FISH[f.sp].price * f.q))

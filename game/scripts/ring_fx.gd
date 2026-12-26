@@ -1,6 +1,7 @@
 class_name RingFx extends Node3D
 ## 魚環: scale-toothed band + four fin petals, built from one shader driven by the grade table in Db.
 var grade := 1
+var stars := 0
 var mats: Array[ShaderMaterial] = []
 static var _disc: ArrayMesh; static var _wall: ArrayMesh
 static func disc_mesh() -> ArrayMesh:
@@ -21,14 +22,14 @@ static func wall_mesh() -> ArrayMesh:
 	_wall = _mk(v, uv, ix); return _wall
 static func _mk(v: PackedVector3Array, uv: PackedVector2Array, ix: PackedInt32Array) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
-static func create(g: int, radius := 1.0, wall := true) -> RingFx:
+static func create(g: int, radius := 1.0, wall := true, st := 0) -> RingFx:
 	var r := RingFx.new(); r.grade = g; r.scale = Vector3.ONE * radius
 	for k in (2 if wall else 1):
 		var mi := MeshInstance3D.new(); mi.mesh = disc_mesh() if k == 0 else wall_mesh(); var m := ShaderMaterial.new(); m.shader = load("res://shaders/ring.gdshader"); m.set_shader_parameter("is_wall", float(k)); m.set_shader_parameter("noise_t", Mats.noise); m.render_priority = 4 + k
 		mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.add_child(mi); r.mats.append(m)
-	r.set_grade(g); return r
-func set_grade(g: int) -> void:
-	grade = g; var d: Dictionary = Db.RINGS[g - 1]
+	r.set_grade(g, st); return r
+func set_grade(g: int, st := 0) -> void:
+	grade = g; stars = st; mats[0].set_shader_parameter("stars", float(st)); var d: Dictionary = Db.RINGS[g - 1]
 	for m in mats:
 		for k: String in ["dark", "sheen", "crack", "twist", "aurora", "glitch", "void_k"]: m.set_shader_parameter(k, d.fx.get(k, 0.0))
 		m.set_shader_parameter("gain", d.fx.get("gain", 1.0)); m.set_shader_parameter("col_a", Color(d.a)); m.set_shader_parameter("col_b", Color(d.b)); m.set_shader_parameter("col_edge", Color(d.e))

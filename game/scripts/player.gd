@@ -11,6 +11,7 @@ var pitch := -0.20
 var face := PI
 var run := false
 var fishing: Fishing
+var dive: Dive ## set while under water
 var rings: Array[RingFx] = []
 var ring_show := 0.0
 var _vy := 0.0; var _cpos := Vector3.ZERO; var _clook := Vector3.ZERO; var _snap := true; var _dist := 4.4; var _step := 0.0; var _air := 0.0; var _swim := false
@@ -20,16 +21,36 @@ func setup(w: World, h: Hud) -> void:
 	world = w; hud = h; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.28; s.height = 1.45; c.shape = s; c.position.y = 0.73; add_child(c); floor_max_angle = deg_to_rad(50); floor_snap_length = 0.35
 	rig = Rig.new(); add_child(rig); rig.setup("player"); cam = Camera3D.new(); cam.fov = 60.0; cam.near = 0.08; cam.far = 2800.0; add_child(cam); cam.top_level = true; cam.make_current(); fishing = Fishing.new(); add_child(fishing); fishing.setup(self)
 	position = Vector3(0.6, Sea.ground(0.6, 14.0) + 0.1, 14.0); Game.changed.connect(refresh); refresh()
+func stand() -> Vector3: ## where the angler works on this hull
+	var v: Vector3 = Db.BOATS[boat.kind].stand; if boat.kind >= 2: v.x *= fishing.hand
+	return v
+# ---- 下潛
+func can_dive() -> bool: return dive == null and fishing.state == "idle" and (aboard or _swim)
+func dive_ok(k: int) -> String: ## why not, or "" when everything is ready
+	var c := boat.position if aboard else global_position; var need := 1.0 if k < 0 else 4.0
+	if k < 0 and not Game.s.gear.has("mask"): return "要有潛水鏡才能下潛，先去跟商人買"
+	if Sea.depth(c.x, c.z) < need: return "水深 %d 公尺以上才能下潛" % int(need)
+	return ""
+func begin_dive(k: int) -> void:
+	var at := global_position; var r: float = 0.42 if k < 0 else Db.SUBS[k].R + 0.35
+	if aboard: boat.vel = Vector3.ZERO; at = boat.global_transform * Vector3(boat._side() + 1.2 + r, 0, 0); if Sea.depth(at.x, at.z) < r * 2.0 + 0.6: at = boat.position
+	rig.visible = false; fishing.visible = false; fishing.set_process(false); velocity = Vector3.ZERO; run = false; pitch = -0.25; dive = Dive.new(); world.add_child(dive); dive.setup(self, k, Vector3(at.x, -r - (0.7 if k < 0 else 1.6), at.z))
+func end_dive() -> void: ## the boat comes over to pick the diver up
+	var at := dive.pos; dive.close(); dive = null; rig.visible = true; fishing.visible = true; fishing.set_process(true); _snap = true; pitch = -0.2; ring_show = 0.0
+	if aboard and Sea.depth(at.x, at.z) > 1.8: boat.position = Vector3(at.x, 0, at.z); boat.vel = Vector3.ZERO
+	if not aboard: global_position = Vector3(at.x, -0.95, at.z); _vy = 0.0
+	Sfx.play("splash"); Game.save_game()
 func refresh() -> void:
 	if Game.s.boat >= 0 and (boat == null or boat.kind != Game.s.boat):
 		if boat == null: boat = Boat.new(); world.add_child(boat); boat.setup(Game.s.boat, world); boat.moor()
 		else: boat.setup(Game.s.boat, world); if not aboard: boat.moor()
 	var eq := Game.equipped(); while rings.size() > eq.size(): rings.pop_back().queue_free()
 	for i in eq.size():
-		if i >= rings.size(): var r := RingFx.create(eq[i].g, 0.62, true); add_child(r); rings.append(r); ring_show = maxf(ring_show, 3.5)
-		elif rings[i].grade != eq[i].g: rings[i].set_grade(eq[i].g)
+		if i >= rings.size(): var r := RingFx.create(eq[i].g, 0.62, true, eq[i].st); add_child(r); rings.append(r); ring_show = maxf(ring_show, 3.5)
+		elif rings[i].grade != eq[i].g or rings[i].stars != eq[i].st: rings[i].set_grade(eq[i].g, eq[i].st)
 func near(p: Vector3, d: float) -> bool: return Vector2(global_position.x - p.x, global_position.z - p.z).length() < d
 func context() -> Dictionary: ## the single contextual action offered by the HUD
+	if dive: return {id = "surface", text = "回到船上" if aboard else "回到水面"} if dive.state == "idle" else {}
 	if fishing.state != "idle": return {}
 	if aboard:
 		if near(World.MOOR, 6.5) or Sea.depth(boat.position.x, boat.position.z) < 1.35: return {id = "leave", text = "上岸"}
@@ -41,6 +62,7 @@ func context() -> Dictionary: ## the single contextual action offered by the HUD
 	return {}
 func act(id: String) -> void:
 	match id:
+		"surface": dive.surface()
 		"board": aboard = true; velocity = Vector3.ZERO; Sfx.play("wood"); yaw = boat.yaw; run = false
 		"call": boat.moor(); Sfx.play("splash")
 		"leave":
@@ -52,7 +74,7 @@ func act(id: String) -> void:
 				global_position = Vector3(p.x, Sea.ground(p.x, p.z) + 0.15, p.z)
 		"shop", "cook": hud.open_panel(id)
 func _physics_process(dt: float) -> void:
-	if aboard: return
+	if aboard or dive: return
 	var st := hud.stick(); var b := Basis(Vector3.UP, yaw); var dir := b * Vector3(st.x, 0, st.y); var k := minf(st.length(), 1.0); var dep := Sea.depth(position.x, position.z); var surf := Sea.height(position.x, position.z)
 	var was := _swim; _swim = dep > 0.95 and position.y < surf - 0.55 and position.y < 0.6
 	if _swim and not was: Sfx.play("splash"); Fx.splash(world, Vector3(position.x, surf, position.z), 0.8)
@@ -71,22 +93,26 @@ func _physics_process(dt: float) -> void:
 		_step += dt * (5.5 + sp * 1.15) / PI
 		if _step > 1.0: _step -= 1.0; Sfx.play("step_wood" if absf(position.x) < 1.2 and position.z > World.DOCK_Z - 0.5 else ("step_water" if position.y < 0.05 else ("step_sand" if position.y < 1.5 else "step_grass")), 0.55)
 func _process(dt: float) -> void:
-	var lk := hud.take_look(); yaw = wrapf(yaw - lk.x * 0.0042, -PI, PI); pitch = clampf(pitch - lk.y * 0.0032, -1.05, 0.42)
+	var lk := hud.take_look(); yaw = wrapf(yaw - lk.x * 0.0042, -PI, PI); pitch = clampf(pitch - lk.y * 0.0032, -1.05 if dive == null else -1.35, 0.42 if dive == null else 1.15)
+	if dive:
+		if not hud.locked: dive.step(dt)
+		global_position = dive.pos - Vector3(0, 0.75, 0); _rings(dt); return
 	if aboard and boat:
 		var d: Dictionary = Db.BOATS[boat.kind]; var fish := fishing.state != "idle"; var st := hud.stick() if not fish else Vector2.ZERO; boat.drive(Basis(Vector3.UP, yaw) * Vector3(st.x, 0, st.y), dt)
-		var seat: Vector3 = d.stand if fish or boat.kind == 2 else d.seat; global_position = boat.global_transform * seat
+		var seat: Vector3 = stand() if fish else d.seat; global_position = boat.global_transform * seat
 		if fish: rig.global_basis = Basis(Vector3.UP, fishing.aim_yaw)
-		else: rig.global_basis = boat.global_basis.orthonormalized(); rig.mode = "idle" if boat.kind == 2 else "sit"
+		else: rig.global_basis = boat.global_basis.orthonormalized(); rig.mode = "hold" if boat.kind >= 2 else "sit"
 		if boat.vel.length() > 1.0 and not fish and lk == Vector2.ZERO: yaw = lerp_angle(yaw, boat.yaw, 1.0 - exp(-dt * 0.55 * clampf(st.length(), 0, 1)))
 	_camera(dt); _rings(dt); Mats.lib.grass.set_shader_parameter("player", global_position)
 func _camera(dt: float) -> void:
 	var head := global_position + Vector3(0, 1.32, 0); var want: Vector3; var look: Vector3; var fov := 60.0
 	if fishing.state != "idle":
 		var f := Vector3(-sin(fishing.aim_yaw), 0, -cos(fishing.aim_yaw)); var r := Vector3(-f.z, 0, f.x); var pull := fishing.strain; head = Vector3(global_position.x, lerpf(global_position.y, 0.0, 0.75) + 1.32, global_position.z)
-		var k3 := 0.55 * boat.kind if boat else 0.0; want = head - f * (3.0 + k3 - pull * 0.25) - r * 1.15 + Vector3(0, 0.80 + k3 * 0.4, 0); look = head + f * 4.2 - r * 0.62 + Vector3(0, -0.42, 0); fov = 58.0 - pull * 3.0
+		var k3 := clampf(boat.half() - 1.75, 0.0, 2.2) * 0.42 if boat else 0.0; var tall := boat != null and boat.kind >= 5; if tall: k3 = 0.15 # working decks are crowded: come closer and look over the gear
+		want = head - f * (3.0 + k3 - pull * 0.25) - r * (1.15 if not tall else 0.55) + Vector3(0, 0.80 + k3 * 0.4 if not tall else 1.45, 0); look = head + f * 4.2 - r * 0.62 + Vector3(0, -0.42, 0); fov = 58.0 - pull * 3.0
 		if fishing.state == "fight": want += Vector3(sin(Sea.time * 31.0), cos(Sea.time * 27.0), 0) * 0.012 * pull
 	else:
-		var dist := (6.4 + boat.kind * 1.9) if aboard else 4.3; var up := (0.7 + boat.kind * 0.5) if aboard else 0.12; var q := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch); look = head + Vector3(0, up, 0); var d := q * Vector3(0, 0, 1)
+		var dist := (3.2 + boat.half() * 2.0) if aboard else 4.3; var up := (0.3 + boat.half() * 0.32) if aboard else 0.12; var q := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch); look = head + Vector3(0, up, 0); var d := q * Vector3(0, 0, 1)
 		if not aboard:
 			var rq := PhysicsRayQueryParameters3D.create(look, look + d * (dist + 0.3)); rq.exclude = [get_rid()]; var h := get_world_3d().direct_space_state.intersect_ray(rq); if h: dist = maxf(0.9, look.distance_to(h.position) - 0.3)
 		_dist = minf(dist, lerpf(_dist, dist, 1.0 - exp(-dt * 4.0))) if not aboard else lerpf(_dist, dist, 1.0 - exp(-dt * 3.0)); want = look + d * _dist
@@ -96,8 +122,8 @@ func _camera(dt: float) -> void:
 	if _cpos.distance_to(_clook) > 0.05: cam.look_at(_clook)
 	cam.fov = lerpf(cam.fov, fov, 1.0 - exp(-dt * 4.0))
 func _rings(dt: float) -> void:
-	ring_show = maxf(0.0, ring_show - dt); var on := 1.0 if fishing.state == "fight" else clampf(ring_show, 0.0, 1.0)
+	ring_show = maxf(0.0, ring_show - dt); var on := 1.0 if fishing.state == "fight" or (dive and dive.state == "fight") else clampf(ring_show, 0.0, 1.0); var big := 1.0 if dive == null or dive.sub < 0 else float(dive._S.R) * 1.9 + float(dive._S.get("twin", 0.0))
 	for i in rings.size():
 		var r := rings[i]; var f := lerpf(r.get_meta("f", 0.0), on, 1.0 - exp(-dt * 5.0)); r.set_meta("f", f); r.visible = f > 0.02
 		if not r.visible: continue
-		var h := 0.16 + (i + 0.5) / maxf(rings.size(), 1) * 1.05 + sin(Sea.time * 1.3 + i) * 0.02; r.position = Vector3(0, lerpf(0.02, h, f), 0); r.rotation = Vector3(sin(Sea.time * 0.7 + i * 1.7) * 0.07, Sea.time * (0.5 if i % 2 == 0 else -0.5) + i, cos(Sea.time * 0.6 + i) * 0.07); r.scale = Vector3.ONE * (0.60 + 0.05 * (i % 2)) * (1.0 + rig.kick * 0.10); r.setp("fade", f * (0.75 + rig.kick * 0.5))
+		var h := 0.16 + (i + 0.5) / maxf(rings.size(), 1) * 1.05 + sin(Sea.time * 1.3 + i) * 0.02; r.position = Vector3(0, lerpf(0.02, h, f) if big == 1.0 else 0.75 + (h - 0.68) * big, 0); r.rotation = Vector3(sin(Sea.time * 0.7 + i * 1.7) * 0.07, Sea.time * (0.5 if i % 2 == 0 else -0.5) + i, cos(Sea.time * 0.6 + i) * 0.07); r.scale = Vector3.ONE * (0.60 + 0.05 * (i % 2)) * (1.0 + rig.kick * 0.10) * big; r.setp("fade", f * (0.75 + rig.kick * 0.5))

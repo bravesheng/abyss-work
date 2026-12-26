@@ -12,13 +12,14 @@ uniform vec3 c_deep : source_color = vec3(0.010, 0.115, 0.23);
 uniform vec4 hulls[2]; // x, z, yaw, half length (0 = none)
 uniform float hull_beam = 0.7;
 uniform float hull_speed = 0.0;
+uniform float gloom = 0.0;
 varying vec3 wpos; varying float vdepth; varying float crest; varying vec3 wnrm;
 float ground(vec2 p) {
 	vec2 uv = p / tsize + 0.5; float h = textureLod(height_tex, clamp(uv, 0.002, 0.998), 0.0).r;
 	float r = length(p); return mix(h, -30.0 - r * 0.1, smoothstep(96.0, 117.0, max(abs(p.x), abs(p.y))));
 }
 vec3 sky_at(float y) { // same ramp as sky.gdshader, widened because every pixel averages many ripples
-	vec3 c = mix(vec3(0.50, 0.72, 0.84), vec3(0.085, 0.36, 0.74), smoothstep(-0.04, 0.42, y)); return mix(c, vec3(0.016, 0.115, 0.46), smoothstep(0.25, 0.95, y));
+	vec3 c = mix(vec3(0.50, 0.72, 0.84), vec3(0.085, 0.36, 0.74), smoothstep(-0.04, 0.42, y)); c = mix(c, vec3(0.016, 0.115, 0.46), smoothstep(0.25, 0.95, y)); return mix(c, vec3(dot(c, vec3(0.30, 0.45, 0.25))) * vec3(0.55, 0.66, 0.72), gloom * 0.9);
 }
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float d = -ground(w.xz); vdepth = d;
@@ -69,6 +70,7 @@ void fragment() {
 	}
 	foam = clamp(foam, 0.0, 1.0);
 	float shade = 0.55 + 0.45 * clamp(dot(n, sun_dir), 0.0, 1.0);
+	body = mix(body, body * vec3(0.55, 0.50, 0.52), gloom); sss *= 1.0 - gloom * 0.6;
 	vec3 emi = (body * shade + sss) * (1.0 - fr) * 0.94 + sky_at(R.y) * fr;
 	ALBEDO = mix(vec3(0.0), vec3(0.92, 0.97, 0.98), foam);
 	EMISSION = emi * (1.0 - foam) + vec3(0.42, 0.52, 0.56) * foam;

@@ -17,6 +17,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; top = CanvasLayer.new(); top.layer = 10; add_child(top)
 	fade = ColorRect.new(); fade.color = Color(0.012, 0.04, 0.07); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; Ui.full(fade); top.add_child(fade); load_l = Ui.lab("", 40, Ui.FOAM, true); Ui.full(load_l); load_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; load_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; fade.add_child(load_l)
 	var tl := CanvasLayer.new(); tl.layer = 9; add_child(tl); toasts = VBoxContainer.new(); toasts.alignment = BoxContainer.ALIGNMENT_BEGIN; toasts.add_theme_constant_override("separation", 10); toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE; toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); toasts.offset_top = 132; tl.add_child(toasts)
+	Game.leveled.connect(func(n: int) -> void: if Game.active: Sfx.play("levelup"); _toast("升到 LV %d：力氣 +%d%%，耐壓 +%d 公尺" % [n, int(Db.LV_PULL), int(Db.LV_DEPTH)], "good"))
 	Game.toast.connect(_toast); get_tree().paused = false
 	if not Dev.args.has("shot"): show_title()
 func _notification(w: int) -> void:
@@ -66,6 +67,17 @@ func _want(id: String) -> void:
 		"bag": open(Books.Bag.new())
 		"shop": open(Books.Shop.new())
 		"cook": open(Books.Cook.new())
+		"dive": _dive(-1)
+		"sub": _dive(Game.s.sub)
+func _dive(k: int) -> void:
+	var no := player.dive_ok(k); if no != "": Game.toast.emit(no, "bad"); Sfx.play("deny"); return
+	busy = true; hud.locked = true; await _fade(1.0, 0.2); player.begin_dive(k); player.dive.landed.connect(_landed); player.dive.over.connect(_surface)
+	for i in 5: await get_tree().process_frame
+	hud.locked = false; busy = false; Quality.settle(); await _fade(0.0, 0.4)
+func _surface(why: String) -> void:
+	busy = true; hud.locked = true; if why != "": Game.toast.emit(why, "bad")
+	await _fade(1.0, 0.3); player.end_dive(); for i in 3: await get_tree().process_frame
+	hud.locked = false; busy = false; Quality.settle(); await _fade(0.0, 0.4)
 func _landed(f: Dictionary) -> void:
 	catching = CatchView.new(); hud.locked = true; hud.visible = false; Game.hold = true; get_viewport().disable_3d = true; Quality.busy = true; var L := CanvasLayer.new(); L.layer = 5; add_child(L); L.add_child(catching); catching.setup(f)
 	catching.done.connect(func() -> void:

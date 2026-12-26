@@ -26,6 +26,9 @@ func _process(dt: float) -> void:
 		"air": a.LegUL.x = 0.7; a.LegUR.x = -0.25; a.LegLL.x = -1.0; a.LegLR.x = -0.6; a.ArmUL = Vector3(0.5, 0, -0.9); a.ArmUR = Vector3(0.5, 0, 0.9); a.Torso.x = -0.1
 		"swim":
 			var s := sin(t * 4.2); a.Torso = Vector3(-0.75, 0, 0); a.Head.x = 0.62; a.ArmUL = Vector3(1.5 + s * 0.5, 0, -0.7 - 0.4 * cos(t * 4.2)); a.ArmUR = Vector3(1.5 + s * 0.5, 0, 0.7 + 0.4 * cos(t * 4.2)); a.LegUL.x = sin(t * 8.0) * 0.4; a.LegUR.x = -sin(t * 8.0) * 0.4; a.LegLL.x = -0.3; a.LegLR.x = -0.3; hip.y = -0.52 + sin(t * 2.0) * 0.03
+		"dive": # level in the water, right arm forward with the harpoon
+			var k := clampf(speed / 4.0, 0.15, 1.0); var s := sin(t * (3.0 + 5.0 * k)); a.Torso = Vector3(-1.22 + br * 0.02, 0, 0); a.Head.x = 0.95; a.ArmUR = Vector3(2.25 - pull * 0.35 + kick * 0.12, 0, 0.05); a.ArmLR.x = 0.45 + pull * 0.6; a.ArmUL = Vector3(0.55 + 0.35 * sin(t * 1.4) + pull * 1.3, 0, -0.55 + pull * 0.5); a.ArmLL.x = 0.5 + pull * 0.5
+			a.LegUL.x = s * 0.42 * k + 0.05; a.LegUR.x = -s * 0.42 * k + 0.05; a.LegLL.x = -0.18 - 0.22 * cos(t * (3.0 + 5.0 * k)) * k; a.LegLR.x = -0.18 + 0.22 * cos(t * (3.0 + 5.0 * k)) * k
 		"sit": a.LegUL = Vector3(1.45, 0, -0.10); a.LegUR = Vector3(1.45, 0, 0.10); a.LegLL.x = -1.2; a.LegLR.x = -1.2; hip.y = -0.36; a.ArmUL = Vector3(0.75, 0, -0.12); a.ArmUR = Vector3(0.75, 0, 0.12); a.ArmLL.x = 0.7; a.ArmLR.x = 0.7
 		"wait": a.ArmUR = Vector3(0.75 + br * 0.03, 0, 0.02); a.ArmLR.x = 0.72; a.ArmUL = Vector3(0.62, 0, 0.22); a.ArmLL.x = 0.95; a.Torso = Vector3(-0.03, 0.08, 0); a.LegUL = Vector3(0.12, 0, -0.08); a.LegUR = Vector3(-0.08, 0, 0.08)
 		"cast": var c := clampf(speed, 0.0, 1.0); var w := sin(clampf(c / 0.55, 0, 1) * PI * 0.5) * (1.0 - smoothstep(0.55, 0.75, c)); a.ArmUR = Vector3(0.8 + w * 1.9, 0, 0.1); a.ArmLR.x = 0.6 + w * 0.9; a.ArmUL = Vector3(0.7 + w * 1.3, 0, 0.1); a.ArmLL.x = 0.9; a.Torso = Vector3(w * 0.22 - (1.0 - w) * 0.10, 0.1 - w * 0.25, 0)

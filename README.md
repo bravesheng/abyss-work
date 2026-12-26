@@ -1,8 +1,8 @@
 # 深淵作業
 
-Android 平板用的 3D 釣魚遊戲。目前開放第一層「近海區」（0～200 公尺）。
+Android 平板用的 3D 釣魚遊戲。目前開放第一層「近海區」（0～200 公尺）和第二層「外海區」（200～1000 公尺），可以開船、潛水，也可以開潛水艇。
 
-## [下載 APK（約 103 MB）](https://github.com/bravesheng/abyss-work/releases/latest/download/abyss-work.apk)
+## [下載 APK（約 139 MB）](https://github.com/bravesheng/abyss-work/releases/latest/download/abyss-work.apk)
 
 ## 安裝
 
@@ -16,7 +16,7 @@ Android 平板用的 3D 釣魚遊戲。目前開放第一層「近海區」（0�
 - 不用連網；唯一的權限是震動
 - 第一次啟動要準備畫面，會比之後久一些
 
-版本 1.0.0 的 SHA-256：`5ba4fe07cfc8e2848d71698270d8fa9c30cf84eb02ab2fb0e3a09e5fff390c24`
+版本 1.1.0 的 SHA-256：`cc3dffded4d2392c8d7eace2bd3f868cd37db85ec6a2098041cc86d36f089e97`
 
 引擎與字型的授權條款在 [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt)。
 
@@ -24,8 +24,8 @@ Android 平板用的 3D 釣魚遊戲。目前開放第一層「近海區」（0�
 
 ## 專案內容
 
-- `設計稿/`：手繪設計稿，遊戲依這兩頁製作
-- `game/`：Godot 4.8 專案；數值在 `scripts/db.gd`（魚、竿、船、魚環）與 `scripts/fishing.gd` 開頭的常數（拔河）
+- `設計稿/`：手繪設計稿，遊戲依這四頁製作
+- `game/`：Godot 4.8 專案；數值在 `scripts/db.gd`（魚、竿、船、潛水艇、魚叉、魚環、等級）與 `scripts/tug.gd` 開頭的常數（拔河）
 - `art_src/`：AI 生成的原圖（`raw/`），以及產生模型、貼圖、聲音的程式（`scripts/`，使用 Blender 和 Python）
 
 APK 不放在版本庫裡，請從上面的連結或 [Releases](https://github.com/bravesheng/abyss-work/releases) 下載。
@@ -44,3 +44,6 @@ APK 不放在版本庫裡，請從上面的連結或 [Releases](https://github.c
 
     "$GODOT" --path game -- --shot=flow --out=/tmp    # 完整流程
     "$GODOT" --path game -- --shot=extra --out=/tmp   # 失敗與邊界情況
+    "$GODOT" --path game -- --shot=rules --out=/tmp   # 合成、等級、舊存檔升級
+    "$GODOT" --path game -- --shot=dplay --out=/tmp   # 潛水與潛水艇
+    "$GODOT" --path game -- --shot=touch --out=/tmp   # 觸控事件遺失

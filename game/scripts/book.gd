@@ -57,8 +57,8 @@ func build() -> void:
 	photo = Showcase.new(); photo.custom_minimum_size = Vector2(0, h * 0.375); photo_box.add_child(photo)
 	notes = VBoxContainer.new(); notes.size_flags_vertical = Control.SIZE_EXPAND_FILL; notes.add_theme_constant_override("separation", 6); side.add_child(notes)
 	acts = HBoxContainer.new(); acts.add_theme_constant_override("separation", 16); side.add_child(acts)
-	foot_l = Ui.lab("", 25, Ui.INK2); foot_l.add_theme_constant_override("line_spacing", 0); foot_l.position = Vector2(gx, h - fh - 16.0); foot_l.size = Vector2(dx - gx - 26.0, fh); foot_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sheet.add_child(foot_l)
-	foot_b = HBoxContainer.new(); foot_b.position = Vector2(gx, h - fh - 16.0); foot_b.size = Vector2(dx - gx - 26.0, fh); foot_b.alignment = BoxContainer.ALIGNMENT_END; foot_b.mouse_filter = Control.MOUSE_FILTER_IGNORE; sheet.add_child(foot_b)
+	foot_l = Ui.lab("", 25, Ui.INK2); foot_l.add_theme_constant_override("line_spacing", 0); foot_l.position = Vector2(gx, h - fh - 16.0); foot_l.size = Vector2(dx - gx - 26.0, fh); foot_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; foot_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; sheet.add_child(foot_l)
+	foot_b = HBoxContainer.new(); foot_b.position = Vector2(gx, h - fh - 16.0); foot_b.size = Vector2(dx - gx - 26.0, fh); foot_b.alignment = BoxContainer.ALIGNMENT_END; foot_b.add_theme_constant_override("separation", 12); foot_b.mouse_filter = Control.MOUSE_FILTER_IGNORE; sheet.add_child(foot_b)
 
 func go(i: int) -> void: tab = i; sel = null; scroll.scroll_vertical = 0; refresh()
 func pick(k: Variant) -> void: sel = k; refresh()
@@ -78,7 +78,8 @@ func refresh() -> void:
 	for it: Dictionary in list: grid.add_child(_card(it, cw, not cur.is_empty() and it.key == cur.key))
 	empty.text = empty_text() if list.is_empty() else ""; side.visible = not list.is_empty()
 	var f := foot(); foot_l.text = f.get("text", ""); Ui.clear(foot_b)
-	if f.has("btn"): var b := Ui.btn(f.btn[0], f.btn[1], f.btn[2], 28); foot_b.add_child(b)
+	for q: Array in f.get("btns", [f.btn] if f.has("btn") else []): var b := Ui.btn(q[0], q[1], q[2] if q[2] is Callable else func() -> void: pass, 28); b.disabled = q.size() > 3 and q[3]; foot_b.add_child(b)
+	foot_l.add_theme_font_size_override("font_size", 22 if foot_b.get_child_count() > 1 else 25); foot_l.size.x = scroll.size.x - (foot_b.get_combined_minimum_size().x + 18.0 if foot_b.get_child_count() > 0 else 0.0)
 	if cur.is_empty(): return
 	var d := detail(cur); var sig := "%d/%s/%s" % [tab, cur.key, d.get("sig", "")]
 	if sig != _shown: _shown = sig; (d.show as Callable).call(photo)
@@ -88,7 +89,7 @@ func refresh() -> void:
 	for t: String in d.get("lines", []): var l := Ui.lab(t, 28); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x = side.size.x - 8.0; notes.add_child(l)
 	Ui.clear(acts)
 	for a: Array in d.get("acts", []):
-		var b := Ui.btn(a[0], a[1], a[2] if a[2] is Callable else func() -> void: pass, 32); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y = 96; b.disabled = a.size() > 3 and a[3]; acts.add_child(b)
+		var b := Ui.btn(a[0], a[1], a[2] if a[2] is Callable else func() -> void: pass, 32); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size = Vector2(0, 96); b.disabled = a.size() > 3 and a[3]; acts.add_child(b)
 
 func _card(it: Dictionary, w: float, on: bool) -> Button:
 	var b := Button.new(); b.custom_minimum_size = Vector2(w, w * 1.16 if it.get("sub", "") != "" else w * 1.02); b.focus_mode = Control.FOCUS_NONE; b.mouse_filter = Control.MOUSE_FILTER_PASS; b.clip_contents = true
@@ -101,8 +102,17 @@ func _card(it: Dictionary, w: float, on: bool) -> Button:
 		if it.get("thumb", "") != "": var t := Ui.tex(it.thumb, Vector2.ZERO); var m := w * (0.09 if it.get("ring", 0) == 0 else 0.20); t.position = Vector2(m, m * 0.7); t.size = Vector2(w - m * 2, th - m * 0.7 + 4); b.add_child(t)
 	var nm := Ui.lab(it.name, 26 if w > 185 else 22, Ui.INK if not q else Ui.INK2, true); nm.position = Vector2(0, th + 8); nm.size = Vector2(w, 36); nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(nm)
 	if it.get("sub", "") != "": var sl := Ui.lab(it.sub, 22, Ui.INK2); sl.position = Vector2(0, th + 44); sl.size = Vector2(w, 30); sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_child(sl)
+	if it.get("st", 0) > 0: b.add_child(star_row(it.st, Vector2(w * 0.5, th - 12.0), w * 0.085))
 	if it.get("tag", "") != "": var tg := PanelContainer.new(); tg.add_theme_stylebox_override("panel", Ui.box(Ui.RED, Color.TRANSPARENT, 0, 6, 9)); tg.add_child(Ui.lab(it.tag, 19, Ui.PAPER, true)); tg.position = Vector2(8, 8); tg.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(tg)
 	return b
+
+static func star_row(n: int, c: Vector2, r: float, dim := 0) -> Control: ## n gold stars centred on c, then dim hollow ones
+	var o := Control.new(); o.mouse_filter = Control.MOUSE_FILTER_IGNORE; o.position = c; o.draw.connect(func() -> void:
+		for i in n + dim:
+			var x := (i - (n + dim - 1) * 0.5) * r * 2.15; var p := PackedVector2Array(); var q := PackedVector2Array()
+			for k in 10: var d := Vector2.from_angle(-PI * 0.5 + k * PI / 5.0); var s := 1.0 if k % 2 == 0 else 0.47; p.append(Vector2(x, 0) + d * r * s * 1.34); q.append(Vector2(x, 0) + d * r * s)
+			o.draw_colored_polygon(p, Color(0.10, 0.05, 0.0, 0.85 if i < n else 0.25)); o.draw_colored_polygon(q, Color("#ffcf3a") if i < n else Color(Ui.PAPER2, 0.9)))
+	return o
 
 func close() -> void:
 	if _closing: return

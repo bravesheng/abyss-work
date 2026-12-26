@@ -17,19 +17,34 @@ var ctl_img: Image
 const STALL := Vector3(-10.0, 1.75, 25.5)
 const CAMP := Vector3(9.5, 1.85, 22.5)
 const LIGHT := Vector3(19.0, 9.6, -17.0)
-const CHART := 940.0 ## metres covered by the nautical chart texture
+signal layer_changed(i: int)
 const DOCK_Z := 31.5 ## shore end; the pier runs 16 m out along +Z
 const MOOR := Vector3(2.55, 0.0, 44.5)
 
+var layer := 0
+var gloom := 0.0 ## the weather turns as the boat leaves the near sea
+var _g_shown := 0.0
+var under := false
+var _hid: Array[Node3D] = []
 var ground_mi: Array[MeshInstance3D] = []
 func _ready() -> void:
 	Sea.load_heights(); _light(); _terrain(); _ocean(); _props(); _plants(); _life(); Quality.changed.connect(_on_quality); _on_quality()
 
-func chart() -> ImageTexture: ## R depth/220, G land height/10, sampled once for the HUD chart
-	var n := 224; var im := Image.create(n, n, false, Image.FORMAT_RGH)
-	for y in n:
-		for x in n: var d := Sea.depth((x + 0.5) / n * CHART - CHART * 0.5, (y + 0.5) / n * CHART - CHART * 0.5); im.set_pixel(x, y, Color(maxf(d, 0.0) / 220.0, maxf(-d, 0.0) / 10.0, 0))
-	return ImageTexture.create_from_image(im)
+## Diving hides the whole surface world; the water scene brings its own light, floor and camera environment.
+func submerge(on: bool, keep: Array) -> void:
+	under = on
+	if on:
+		for c in get_children():
+			if c is Node3D and c.visible and c not in keep: c.visible = false; _hid.append(c)
+	else:
+		for c in _hid: if is_instance_valid(c): c.visible = true
+		_hid.clear()
+func _weather(p: Vector3, dt: float) -> void:
+	var r := Vector2(p.x, p.z).length(); var l := 1 if r > Sea.LIMIT else 0
+	if l != layer: layer = l; layer_changed.emit(l)
+	gloom = lerpf(gloom, smoothstep(Sea.LIMIT - 40.0, 1000.0, r), 1.0 - exp(-dt * 0.8)); env.fog_light_color = Color(0.70, 0.85, 0.92).lerp(Color(0.33, 0.43, 0.49), gloom); env.fog_density = lerpf(0.0011, 0.0042, gloom); sun.light_energy = lerpf(1.55, 0.55, gloom); ocean_mat.set_shader_parameter("gloom", gloom)
+	RenderingServer.global_shader_parameter_set("sea_gloom", gloom if gloom > 0.004 else 0.0)
+	if absf(gloom - _g_shown) > 0.24 or (gloom < 0.03 and _g_shown > 0.0): _g_shown = gloom if gloom > 0.03 else 0.0; sky_mat.set_shader_parameter("bake", _g_shown) # only a few times per trip: this re-bakes the sky light
 
 func _light() -> void:
 	sun = DirectionalLight3D.new(); add_child(sun); sun.look_at_from_position(SUN * 100.0, Vector3.ZERO); sun.light_color = Color(1.0, 0.93, 0.80); sun.light_energy = 1.55
@@ -141,6 +156,8 @@ func _on_quality() -> void:
 
 func _process(dt: float) -> void:
 	Sea.tick(dt); var cam := get_viewport().get_camera_3d()
+	if cam and not under: _weather(cam.global_position, dt)
+	if under: return
 	if cam: Sfx.loop("amb_sea", lerpf(0.60, 0.26, clampf(absf(cam.global_position.length() - 48.0) / 90.0, 0.0, 1.0)))
 	if cam: var s := 1.5; ocean.position = Vector3(snappedf(cam.global_position.x, s), 0, snappedf(cam.global_position.z, s))
 	var t := Sea.time

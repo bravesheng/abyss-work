@@ -1,5 +1,5 @@
 class_name Title extends Node3D
-## Title: a 魚環 turning in the deep, cycling through all 15 grades, with the first-layer fish around it.
+## Title: a 魚環 turning in the deep, cycling through the collected grades, with the first-layer fish around it.
 signal chosen(id: String)
 var cam: Camera3D
 var ring: RingFx
@@ -9,6 +9,7 @@ var cap: Label
 var fishes: Array[Dictionary] = []
 var t := 0.0
 var g := 1
+var pool: Array[int] = [1] ## grades already collected
 var hold := false
 func _ready() -> void:
 	var env := Environment.new(); var sky := Sky.new(); sky.sky_material = Mats.make("abyss_sky", {k = 0.9}); sky.radiance_size = Sky.RADIANCE_SIZE_128; env.sky = sky; env.background_mode = Environment.BG_SKY; env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = 0.6; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 5.0; env.glow_enabled = Quality.tier > 0; env.glow_intensity = 0.7; env.glow_bloom = 0.05; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
@@ -34,6 +35,7 @@ func _ready() -> void:
 	var bb := Fx.parts("ring", 26, 6.0, 0.07, [Color(0.8, 1, 1, 0), Color(0.8, 1, 1, 0.7), Color(0.8, 1, 1, 0)], {box = Vector3(1.6, 0.1, 1.0), v0 = 0.5, v1 = 1.0, spread = 8.0, s0 = 0.3, s1 = 1.3}); bb.position = Vector3(0, -2.0, 0); add_child(bb)
 	for i in 11: _fish("mackerel", 2.7 + rng.randf() * 1.7, rng.randf_range(-0.5, 1.6), i * 0.19 + rng.randf() * 0.12, 0.30, rng.randf_range(0.55, 0.75))
 	_fish("bream", 3.1, -0.65, 3.4, -0.17, 1.15); _fish("bream", 4.6, 0.7, 0.4, -0.13, 1.0); _fish("shrimp", 2.0, -1.35, 2.0, 0.12, 0.42); _fish("flounder", 3.7, -1.65, 5.2, 0.14, 1.0)
+	for i in range(2, 16): if Game.codex.ring.has(str(i)): pool.append(i)
 	_ui(); _grade(1); Sfx.music("title")
 func _fish(sp: String, r: float, y: float, a: float, v: float, s: float) -> void:
 	var n := Fishing.fish_model(sp); add_child(n); n.scale = Vector3.ONE * s; var m: ShaderMaterial = n.get_meta("mat"); m.set_shader_parameter("wag_speed", 9.0 if sp == "mackerel" else 5.0); m.set_shader_parameter("phase", a * 9.0); fishes.append({n = n, r = r, y = y, a = a, v = v, s = s, sp = sp})
@@ -48,9 +50,9 @@ func _ui() -> void:
 	for k in ["font_color", "font_hover_color", "font_pressed_color"]: st.add_theme_color_override(k, Ui.FOAM)
 	for k in ["normal", "hover", "pressed"]: st.add_theme_stylebox_override(k, Ui.box(Color(0.02, 0.12, 0.18, 0.45), Color(Ui.FOAM, 0.55), 2, 12, 20))
 	ui.modulate.a = 0.0; create_tween().tween_property(ui, "modulate:a", 1.0, 1.0).set_delay(0.3)
-func _grade(n: int) -> void: g = n; ring.set_grade(n); var c := Color(Db.RINGS[n - 1].a).lerp(Color(Db.RINGS[n - 1].b), 0.4); glow.light_color = c.lightened(0.15) if n not in [4, 15] else Color("#b98f3c") if n == 15 else Color("#6d64a8"); cap.text = "魚環第 %d 級　%s" % [n, Db.RINGS[n - 1].name]
+func _grade(n: int) -> void: g = n; ring.set_grade(n); var c := Color(Db.RINGS[n - 1].a).lerp(Color(Db.RINGS[n - 1].b), 0.4); glow.light_color = c.lightened(0.15) if n not in [4, 15] else Color("#b98f3c") if n == 15 else Color("#6d64a8"); cap.text = "魚環第 %d 級　%s" % [n, Db.RINGS[n - 1].name] if Game.codex.ring.has(str(n)) else ""
 func _process(dt: float) -> void:
-	t += dt; var c := fmod(t, 6.0); var f := smoothstep(0.0, 0.9, c) * (1.0 - smoothstep(5.4, 6.0, c)); var n := int(t / 6.0) % 15 + 1; if n != g and not hold: _grade(n)
+	t += dt; var c := fmod(t, 6.0); var f := smoothstep(0.0, 0.9, c) * (1.0 - smoothstep(5.4, 6.0, c)); var n := pool[int(t / 6.0) % pool.size()]; if n != g and not hold: _grade(n)
 	if hold: f = 1.0
 	ring.setp("fade", f * (0.72 if g == 1 else 0.92)); ring.setp("burst", clampf(c / 1.4, 0.0, 1.0) if c < 1.4 else 0.0); glow.light_energy = 2.4 * f; cap.modulate.a = f; ring.rotation.y = t * 0.05
 	cam.position = Vector3(sin(t * 0.13) * 0.35, 1.25 + sin(t * 0.17) * 0.12, 8.6); cam.look_at(Vector3(0, 0.45, 0))

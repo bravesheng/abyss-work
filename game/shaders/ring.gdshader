@@ -4,12 +4,17 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shado
 uniform float is_wall = 0.0;
 uniform vec3 col_a : source_color = vec3(1.0); uniform vec3 col_b : source_color = vec3(0.8, 0.9, 1.0); uniform vec3 col_edge : source_color = vec3(1.0);
 uniform float gain = 1.0; uniform float dark = 0.0; uniform float sheen = 0.0; uniform float crack = 0.0; uniform float twist = 0.0; uniform float aurora = 0.0; uniform float glitch = 0.0; uniform float void_k = 0.0;
+uniform float stars = 0.0; // 合成星級, 0..3
 uniform float fade = 1.0; uniform float spin = 0.12; uniform float burst = 0.0; uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 float h1(float n) { return fract(sin(n * 91.17) * 43758.5453); }
 vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
 float line(float d, float w, float aa) { return 1.0 - smoothstep(w, w + aa, abs(d)); }
 float drop_sd(vec2 q, float L, float W) { // teardrop, tip at +x
 	float t = clamp(q.x / L, 0.0, 1.0); float w = W * sqrt(max(t * 2.4, 0.0)) * pow(1.0 - t, 0.85) * 1.35; return max(abs(q.y) - w, max(-q.x, q.x - L));
+}
+float star_sd(vec2 p, float r, float rf) { // five-pointed star, tip at -y
+	const vec2 k1 = vec2(0.809016994375, -0.587785252292); const vec2 k2 = vec2(-0.809016994375, -0.587785252292); p.x = abs(p.x); p -= 2.0 * max(dot(k1, p), 0.0) * k1; p -= 2.0 * max(dot(k2, p), 0.0) * k2; p.x = abs(p.x); p.y -= r;
+	vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0); float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r); return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
 }
 void fragment() {
 	float t = TIME; float ang, r;
@@ -50,6 +55,10 @@ void fragment() {
 		if (crack > 0.0) { float cr = texture(noise_t, vec2(ang * 13.0, rr * 2.3)).b; float ck = 1.0 - smoothstep(0.0, 0.03, abs(cr - 0.5)); float pulse = 0.55 + 0.45 * sin(t * 3.0 + ang * 18.85); col += mix(B, vec3(1.0), 0.45) * ck * (band + pa) * crack * 1.7 * pulse; float so = fract(t * 0.45); col += B * line(rr - (0.88 + so * 0.62) - 0.012 * sin(ang * 125.66 + t * 9.0), 0.004, aa) * (1.0 - so) * crack * 0.9; }
 		if (void_k > 0.0) { float g = line(rr - inner, 0.006, aa) + line(rr - outer, 0.006, aa) + line(d1, 0.005, aa); col += col_edge * g * 1.4; col += col_edge * pow(nz2, 7.0) * 9.0 * band; }
 		occ = dark * clamp(band + pa + fl * 0.8 + fi * 0.55 + halo * 1.6, 0.0, 1.0);
+		if (stars > 0.5) { // on the front and the back of the band
+			for (int i = 0; i < 3; i++) { if (float(i) >= stars) break; float sa = (float(i) - (stars - 1.0) * 0.5) * 0.36; for (int k = 0; k < 2; k++) { float side = k == 0 ? 1.0 : -1.0; vec2 dir = vec2(sin(sa), cos(sa)) * side; vec2 q = UV - dir * 1.01; vec2 lq = vec2(dot(q, vec2(dir.y, -dir.x)), -dot(q, dir)); float sd = star_sd(lq, 0.155, 0.46); float ed = 1.0 - smoothstep(0.018, 0.018 + aa * 1.5, sd); float fl2 = 1.0 - smoothstep(-aa, aa, sd); float gl = exp(-max(sd, 0.0) * 22.0) * 0.35;
+				vec3 gold = mix(vec3(1.0, 0.62, 0.10), vec3(1.0, 0.95, 0.62), smoothstep(0.0, -0.07, sd)) * (1.15 + 0.25 * sin(t * 2.6 + float(i) * 1.7)); col = mix(col, vec3(0.05, 0.025, 0.0), ed); col = mix(col, gold, fl2) + vec3(1.0, 0.72, 0.2) * gl * (1.0 - ed); occ = max(occ, ed); } }
+		}
 		if (burst > 0.0) col += C * exp(-pow((rr - 0.95 - burst * 0.6) * 22.0, 2.0)) * (1.0 - burst) * 2.2;
 	}
 	ALBEDO = col * gain * fade; ALPHA = clamp(occ * fade, 0.0, 1.0);
