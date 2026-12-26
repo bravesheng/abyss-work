@@ -1,0 +1,87 @@
+extends Node
+## Scene flow: title <-> island, one modal page at a time, autosave, Android back button.
+var title: Title
+var world: World
+var player: Player
+var hud: Hud
+var book: Book
+var catching: CatchView
+var top: CanvasLayer
+var toasts: VBoxContainer
+var fade: ColorRect
+var load_l: Label
+var thumb: Image
+var busy := false
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS; top = CanvasLayer.new(); top.layer = 10; add_child(top)
+	fade = ColorRect.new(); fade.color = Color(0.012, 0.04, 0.07); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; Ui.full(fade); top.add_child(fade); load_l = Ui.lab("", 40, Ui.FOAM, true); Ui.full(load_l); load_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; load_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; fade.add_child(load_l)
+	var tl := CanvasLayer.new(); tl.layer = 9; add_child(tl); toasts = VBoxContainer.new(); toasts.alignment = BoxContainer.ALIGNMENT_BEGIN; toasts.add_theme_constant_override("separation", 10); toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE; toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); toasts.offset_top = 132; tl.add_child(toasts)
+	Game.toast.connect(_toast); get_tree().paused = false
+	if not Dev.args.has("shot"): show_title()
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_WM_GO_BACK_REQUEST: back()
+	elif w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST:
+		if Game.active: Game.save_game()
+		if w == NOTIFICATION_APPLICATION_PAUSED and hud and not book and not catching and not busy: _pause()
+func _unhandled_key_input(e: InputEvent) -> void: if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: back()
+func back() -> void:
+	if busy: return
+	if book: book.close()
+	elif catching: catching._leave()
+	elif hud: _pause()
+	elif title: get_tree().quit()
+
+func _toast(text: String, kind: String) -> void:
+	while toasts.get_child_count() > 2: var o := toasts.get_child(0); toasts.remove_child(o); o.queue_free()
+	var p := PanelContainer.new(); var c: Color = {good = Color("#2f9e8f"), bad = Ui.RED, info = Ui.INK2}.get(kind, Ui.INK2); var sb := Ui.box(Color(0.015, 0.09, 0.13, 0.92), c, 0, 10, 32); sb.border_width_left = 10; sb.content_margin_top = 14; sb.content_margin_bottom = 14; p.add_theme_stylebox_override("panel", sb); p.add_child(Ui.lab(text, 30, Ui.FOAM, true)); p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; toasts.add_child(p)
+	p.modulate.a = 0.0; var tw := p.create_tween(); tw.tween_property(p, "modulate:a", 1.0, 0.12); tw.tween_interval(2.3); tw.tween_property(p, "modulate:a", 0.0, 0.4); tw.tween_callback(p.queue_free)
+func _fade(to: float, d := 0.35) -> void: var tw := create_tween(); tw.tween_property(fade, "modulate:a", to, d); await tw.finished
+
+func show_title() -> void:
+	busy = true; fade.mouse_filter = Control.MOUSE_FILTER_STOP; load_l.text = "準備中……"; await _fade(1.0, 0.3 if world else 0.0); for i in 2: await get_tree().process_frame
+	if world: Game.save_game(); Game.active = false; hud.queue_free(); player.queue_free(); world.queue_free(); hud = null; player = null; world = null; await get_tree().process_frame
+	title = Title.new(); add_child(title); title.chosen.connect(_title_pick); for i in 6: await get_tree().process_frame
+	load_l.text = ""; await _fade(0.0, 0.8); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; busy = false
+func _title_pick(id: String) -> void:
+	if busy or book: return
+	match id:
+		"start": enter(maxi(1, Game.latest()))
+		"save": var b := Books.Saves.new(); b.chosen.connect(func(i: int) -> void: b.close(); enter(i)); open(b)
+		"codex": open(Books.Codex.new())
+		"settings": var b := Books.Pause.new(); b.in_game = false; b.title = "設定"; open(b)
+
+func enter(slot: int) -> void:
+	if busy: return
+	busy = true; fade.mouse_filter = Control.MOUSE_FILTER_STOP; load_l.text = "出海準備中……"; await _fade(1.0); if title: title.queue_free(); title = null
+	for i in 3: await get_tree().process_frame
+	var t0 := Time.get_ticks_msec(); Game.start(slot); world = World.new(); add_child(world); await get_tree().process_frame; player = Player.new(); hud = Hud.new(); world.add_child(player); player.setup(world, hud); var L := CanvasLayer.new(); L.layer = 2; world.add_child(L); L.add_child(hud); hud.setup(player, world); hud.want.connect(_want); player.fishing.landed.connect(_landed); Sfx.music("calm")
+	for i in 24: await get_tree().process_frame
+	load_l.text = ""; await _fade(0.0, 0.7); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; busy = false; Quality.settle(); if OS.is_debug_build(): print("ENTER %d ms" % (Time.get_ticks_msec() - t0))
+	hud.banner("第一層　近海區", "水深 0～200 公尺")
+func _want(id: String) -> void:
+	if book or catching or busy: return
+	match id:
+		"pause": _pause()
+		"bag": open(Books.Bag.new())
+		"shop": open(Books.Shop.new())
+		"cook": open(Books.Cook.new())
+func _landed(f: Dictionary) -> void:
+	catching = CatchView.new(); hud.locked = true; hud.visible = false; Game.hold = true; get_viewport().disable_3d = true; Quality.busy = true; var L := CanvasLayer.new(); L.layer = 5; add_child(L); L.add_child(catching); catching.setup(f)
+	catching.done.connect(func() -> void:
+		await _fade(1.0, 0.18); get_viewport().disable_3d = false; L.queue_free(); catching = null; hud.locked = false; hud.visible = true; Game.hold = false; Quality.busy = false; Quality.settle(); await _fade(0.0, 0.25))
+func open(b: Book) -> void:
+	toasts.offset_top = 34.0; book = b; var L := CanvasLayer.new(); L.layer = 6; add_child(L); L.add_child(b); if hud: hud.locked = true; hud.visible = false
+	Game.hold = true; Quality.dim(true); b.closed.connect(func() -> void:
+		L.queue_free()
+		if book == b: toasts.offset_top = 132.0; book = null; get_tree().paused = false; Game.hold = false; Quality.dim(false); if hud: hud.locked = false; hud.visible = true)
+func _pause() -> void:
+	if world: hud.visible = false; toasts.visible = false; await RenderingServer.frame_post_draw; thumb = get_viewport().get_texture().get_image(); thumb.resize(480, int(480.0 * thumb.get_height() / thumb.get_width()), Image.INTERPOLATE_LANCZOS); toasts.visible = true
+	var b := Books.Pause.new(); b.act.connect(_pause_act); open(b); get_tree().paused = true
+func _save_thumb() -> void: if thumb: thumb.save_png("user://save_%d.png" % Game.slot)
+func _pause_act(id: String) -> void:
+	match id:
+		"save": Game.save_game(false); _save_thumb(); Sfx.play("ding", 0.5)
+		"codex":
+			var p := book; book = null; p.close(); await p.closed; var c := Books.Codex.new(); open(c); get_tree().paused = true; c.closed.connect(func() -> void: _pause.call_deferred())
+		"title": _save_thumb(); book.close(); show_title()

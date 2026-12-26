@@ -1,0 +1,22 @@
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+// COLOR.r body(1)/fin(0), COLOR.g seen side(1)/underside(0)
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D tex_n : filter_linear_mipmap, repeat_disable;
+uniform float wag = 0.06; uniform float wag_speed = 6.0; uniform float phase = 0.0; uniform float under_pale = 0.0; uniform float flat_body = 0.0;
+uniform float shine = 1.0; uniform vec3 irid : source_color = vec3(0.45, 0.85, 1.0); uniform vec3 rim : source_color = vec3(0.6, 0.9, 1.0); uniform float rim_k = 0.25; uniform float cooked = 0.0; uniform float silhouette = 0.0;
+varying vec3 vx; varying vec3 vy;
+void vertex() {
+	vx = MODELVIEW_NORMAL_MATRIX * vec3(1.0, 0.0, 0.0); vy = MODELVIEW_NORMAL_MATRIX * vec3(0.0, 1.0, 0.0);
+	float x = VERTEX.x + 0.5; float a = wag * (0.12 + 0.88 * x * x); float s = sin(x * 5.2 - TIME * wag_speed + phase);
+	VERTEX.z += a * s; float dz = a * 5.2 * cos(x * 5.2 - TIME * wag_speed + phase); NORMAL = normalize(NORMAL + vec3(-dz * NORMAL.z, 0.0, 0.0));
+}
+void fragment() {
+	vec4 t = texture(tex, UV); vec3 al = t.rgb; float body = COLOR.r;
+	vec2 m = texture(tex_n, UV).xy * 2.0 - 1.0; 
+	vec3 n = normalize(NORMAL + (normalize(vx) * m.x + normalize(vy) * m.y) * 0.85); float nv = clamp(dot(n, VIEW), 0.0, 1.0);
+	al = mix(al, mix(vec3(0.90, 0.87, 0.80), al, 0.18), under_pale * (1.0 - smoothstep(0.2, 0.8, COLOR.g)));
+	float sil = pow(1.0 - nv, 2.5); al += irid * sil * 0.22 * body * shine; al = mix(al, al * vec3(1.0, 0.62, 0.36), cooked);
+	al = mix(al, vec3(0.004, 0.02, 0.035), silhouette);
+	ALBEDO = al; ROUGHNESS = mix(0.45, 0.24, body * shine); METALLIC = 0.22 * body * shine * (1.0 - silhouette); SPECULAR = 0.6 * (1.0 - silhouette * 0.8); NORMAL = n; EMISSION = rim * pow(1.0 - nv, 3.0) * rim_k + al * 0.05;
+	BACKLIGHT = al * (1.0 - body) * 0.7; ALPHA = t.a; ALPHA_SCISSOR_THRESHOLD = 0.42;
+}

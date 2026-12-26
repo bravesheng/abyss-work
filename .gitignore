@@ -1,0 +1,17 @@
+# Godot 快取與匯出結果（可重新產生）
+game/.godot/
+game/android/
+build/
+*.apk
+*.aab
+*.idsig
+
+# 簽章金鑰絕不進版本庫
+*.keystore
+*.jks
+export_credentials.cfg
+
+# 系統與 Python 暫存
+.DS_Store
+__pycache__/
+*.pyc
