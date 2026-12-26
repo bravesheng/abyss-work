@@ -49,6 +49,7 @@ func _ui() -> void:
 	var st := Ui.btn("設定", "line", func() -> void: chosen.emit("settings"), 28); st.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); st.offset_left = -190; st.offset_top = 40; st.offset_right = -40; st.offset_bottom = 116; ui.add_child(st)
 	for k in ["font_color", "font_hover_color", "font_pressed_color"]: st.add_theme_color_override(k, Ui.FOAM)
 	for k in ["normal", "hover", "pressed"]: st.add_theme_stylebox_override(k, Ui.box(Color(0.02, 0.12, 0.18, 0.45), Color(Ui.FOAM, 0.55), 2, 12, 20))
+	var ver := Ui.shade(Ui.lab(Ui.version(), 26, Color(Ui.FOAM, 0.85)), 6); ver.name = "version"; ver.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT); ver.offset_left = -340; ver.offset_top = -78; ver.offset_right = -44; ver.offset_bottom = -36; ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; ui.add_child(ver)
 	ui.modulate.a = 0.0; create_tween().tween_property(ui, "modulate:a", 1.0, 1.0).set_delay(0.3)
 func _grade(n: int) -> void: g = n; ring.set_grade(n); var c := Color(Db.RINGS[n - 1].a).lerp(Color(Db.RINGS[n - 1].b), 0.4); glow.light_color = c.lightened(0.15) if n not in [4, 15] else Color("#b98f3c") if n == 15 else Color("#6d64a8"); cap.text = "魚環第 %d 級　%s" % [n, Db.RINGS[n - 1].name] if Game.codex.ring.has(str(n)) else ""
 func _process(dt: float) -> void:

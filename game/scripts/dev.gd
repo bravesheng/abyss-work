@@ -24,6 +24,7 @@ func run(which: String) -> void:
 			for k: String in args.get("v", ",".join(V.keys())).split(","): cam.look_at_from_position(V[k][0], V[k][1]); await frames(25); await snap("v_" + k)
 		"thumbs": await _thumbs()
 		"title": await _title()
+		"version": await _version()
 		"flow": await _flow()
 		"people": await _people()
 		"icon": await _icon()
@@ -318,3 +319,9 @@ func _touch_loss() -> void: ## fingers whose "up" never arrives
 	touch(0, a, true); await frames(3); h.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT); check("leaving the app frees the stick", h._stick == -1 and h._touch.is_empty()); touch(0, a, false); await frames(3)
 	var run := p.run; touch(1, h.b_run.center(), true); await frames(3); var e := InputEventScreenTouch.new(); e.index = 1; e.canceled = true; e.position = get_viewport().get_screen_transform() * h.b_run.center(); Input.parse_input_event(e); await frames(3); check("cancelled touch presses nothing", p.run == run and not h.b_run.held)
 	touch(0, a, true); await frames(3); touch(1, Vector2(1400, 500), true); await frames(3); drag(1, Vector2(1400, 500), Vector2(1300, 500)); drag(0, a, Vector2(250, 800)); await wait(0.3); check("two fingers: walk and look", h.stick().length() > 0.8 and h._touch.get(1) == "look"); touch(1, Vector2(1300, 500), true); await frames(3); check("lost look finger keeps the stick", h._stick == 0); touch(0, Vector2(250, 800), false); touch(1, Vector2(1300, 500), false); await frames(3); check("all released", h._stick == -1 and h._touch.is_empty())
+
+func _version() -> void: ## the number players read out must be the one Android shows
+	var m: Variant = main(); var v := str(ProjectSettings.get_setting("application/config/version")); var ex := FileAccess.get_file_as_string("res://export_presets.cfg"); check("Android shows the same version", v != "" and ex.contains('version/name="%s"' % v))
+	var seen := func() -> int: return m.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.is_visible_in_tree() and l.text == "版本 " + v).size()
+	m.show_title(); await wait(2.6); check("version on the title", seen.call() == 1); await snap("v_title"); m.title.chosen.emit("settings"); await wait(1.0); check("version in settings", seen.call() == 2); await snap("v_settings"); m.book.close(); await wait(0.6)
+	await _rich(1); await wait(4.0); m.hud.want.emit("pause"); await wait(1.0); check("version on the pause page", m.book is Books.Pause and m.book.in_game and seen.call() == 1); await snap("v_pause")

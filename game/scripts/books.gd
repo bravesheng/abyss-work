@@ -188,6 +188,7 @@ class Pause extends Book:
 		for c in sheet.get_children(): if c.has_meta("row"): c.queue_free()
 		var top := area.y * TOP + 40.0; var L := VBoxContainer.new(); L.set_meta("row", true); L.position = Vector2(area.x * 0.05, top); L.size = Vector2(area.x * 0.30, 0); L.add_theme_constant_override("separation", 22); sheet.add_child(L)
 		for b: Array in ([["繼續", "red", "resume"], ["存檔", "line", "save"], ["圖鑑", "line", "codex"], ["回到標題", "line", "title"]] if in_game else [["回到標題", "red", "resume"]]): var bt := Ui.btn(b[0], b[1], func() -> void: if b[2] == "resume": close() else: act.emit(b[2]), 36); bt.custom_minimum_size.y = 112; L.add_child(bt)
+		var ver := Ui.lab(Ui.version(), 27, Ui.INK2); ver.name = "version"; ver.set_meta("row", true); ver.position = Vector2(area.x * 0.05 + 4.0, area.y - 92.0); sheet.add_child(ver)
 		var R := VBoxContainer.new(); R.set_meta("row", true); R.position = Vector2(area.x * 0.42, top); R.size = Vector2(area.x * 0.53, 0); R.add_theme_constant_override("separation", 26); sheet.add_child(R)
 		var qh := _row(R, "畫質"); var cur := int(Game.settings.tier)
 		for q: Array in [[-1, "自動"], [0, "流暢"], [1, "平衡"], [2, "精緻"]]: var bt := Ui.btn(q[1], "ink" if cur == q[0] else "line", _tier.bind(q[0]), 28); bt.custom_minimum_size = Vector2(138, 76); qh.add_child(bt)
