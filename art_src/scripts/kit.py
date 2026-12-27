@@ -4,6 +4,7 @@ from mathutils import Vector, Matrix, noise
 G = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'game', 'assets', 'models')
 rnd = random.Random(3)
 def hexc(h):
+    if not isinstance(h, str): return tuple(h)
     h = h.lstrip('#'); c = [int(h[i:i+2], 16)/255 for i in (0, 2, 4)]
     return tuple(x/12.92 if x <= .04045 else ((x+.055)/1.055)**2.4 for x in c)
 def mul(c, k): return tuple(x*k for x in c)

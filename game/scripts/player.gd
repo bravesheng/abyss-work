@@ -20,7 +20,7 @@ const WALK := 3.4
 const RUN := 6.4
 func setup(w: World, h: Hud) -> void:
 	world = w; hud = h; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.28; s.height = 1.45; c.shape = s; c.position.y = 0.73; add_child(c); floor_max_angle = deg_to_rad(50); floor_snap_length = 0.35
-	rig = Rig.new(); add_child(rig); rig.setup("player"); cam = Camera3D.new(); cam.fov = 60.0; cam.near = 0.08; cam.far = 2800.0; add_child(cam); cam.top_level = true; cam.make_current(); fishing = Fishing.new(); add_child(fishing); fishing.setup(self)
+	rig = Rig.new(); add_child(rig); rig.setup("player"); cam = Camera3D.new(); cam.fov = 60.0; cam.near = 0.08; cam.far = 2800.0; add_child(cam); cam.top_level = true; cam.make_current(); fishing = Fishing.new(); add_child(fishing); fishing.setup(self); fishing.lure = Lure.new(); w.add_child(fishing.lure); fishing.lure.setup(self)
 	position = Vector3(0.6, Sea.ground(0.6, 14.0) + 0.1, 14.0); Game.changed.connect(refresh); refresh()
 func stand() -> Vector3: ## where the angler works on this hull
 	var v: Vector3 = Db.BOATS[boat.kind].stand; if boat.kind >= 2: v.x *= fishing.hand
@@ -49,9 +49,12 @@ func refresh() -> void:
 	for i in eq.size():
 		if i >= rings.size(): var r := RingFx.create(eq[i].g, 0.62, true, eq[i].st); add_child(r); rings.append(r); ring_show = maxf(ring_show, 3.5)
 		elif rings[i].grade != eq[i].g or rings[i].stars != eq[i].st: rings[i].set_grade(eq[i].g, eq[i].st)
-func home() -> void: ## 回島: straight back to the pier without sailing
+func home(at := Vector3.INF) -> void: ## 回島: straight back to the pier without sailing
 	if dive: dive.close(); dive = null; rig.visible = true; fishing.visible = true; fishing.set_process(true); ring_show = 0.0
-	boat.moor(); aboard = false; run = false; velocity = Vector3.ZERO; _vy = 0.0; global_position = Vector3(0.2, 1.12, clampf(boat.position.z, World.DOCK_Z + 2.0, World.DOCK_Z + 15.0)); face = 0.0; yaw = 0.0; pitch = -0.2; _snap = true; Game.save_game()
+	if boat: boat.moor()
+	aboard = false; run = false; velocity = Vector3.ZERO; _vy = 0.0; global_position = at if at != Vector3.INF else Vector3(0.2, 1.12, clampf(boat.position.z, World.DOCK_Z + 2.0, World.DOCK_Z + 15.0)); face = 0.0; yaw = 0.0; pitch = -0.2; _snap = true; Game.save_game()
+func wake() -> void: ## after fainting: at the own front door, or next to the camp fire
+	var h: bool = Game.s.house > 0; var at := World.DOOR + (World.DOOR - World.HOUSE).normalized() * 1.0 if h else World.CAMP + Vector3(-2.0, 0, -0.6); at.y = Sea.ground(at.x, at.z) + 0.15; home(at); var d := (World.HOUSE if h else World.CAMP) - at; yaw = atan2(-d.x, -d.z); face = yaw
 func away() -> bool: return aboard and boat != null and (dive != null or Vector2(boat.position.x - World.MOOR.x, boat.position.z - World.MOOR.z).length() > 24.0)
 func near(p: Vector3, d: float) -> bool: return Vector2(global_position.x - p.x, global_position.z - p.z).length() < d
 func context() -> Dictionary: ## the single contextual action offered by the HUD
@@ -64,6 +67,7 @@ func context() -> Dictionary: ## the single contextual action offered by the HUD
 	if boat and near(Vector3(0, 0, World.DOCK_Z + 14.0), 4.0): return {id = "call", text = "把船拉回碼頭"}
 	if near(World.STALL, 4.6): return {id = "shop", text = "和商人交談"}
 	if near(World.ALTAR, 2.5) and global_position.y > World.ALTAR.y - 0.6: return {id = "altar", text = "渡劫"}
+	if near(World.DOOR, 2.7) and absf(global_position.y - World.DOOR.y) < 1.6: return {id = "house", text = "回家" if Game.s.house > 0 else "看看空地"}
 	if near(World.CAMP, 2.9): return {id = "cook", text = "煮魚"}
 	return {}
 func act(id: String) -> void:
@@ -78,7 +82,7 @@ func act(id: String) -> void:
 				var o := -Vector3(boat.position.x, 0, boat.position.z).normalized(); var p := boat.position
 				for i in 60: p += o * 0.35; if Sea.depth(p.x, p.z) < 0.1: break
 				global_position = Vector3(p.x, Sea.ground(p.x, p.z) + 0.15, p.z)
-		"shop", "cook", "altar": hud.open_panel(id)
+		"shop", "cook", "altar", "house": hud.open_panel(id)
 func _physics_process(dt: float) -> void:
 	if aboard or dive or trial: return
 	var st := hud.stick(); var b := Basis(Vector3.UP, yaw); var dir := b * Vector3(st.x, 0, st.y); var k := minf(st.length(), 1.0); var dep := Sea.depth(position.x, position.z); var surf := Sea.height(position.x, position.z)

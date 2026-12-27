@@ -35,6 +35,7 @@ func play(n: String, vol := 1.0, pitch := 1.0) -> void:
 ## Call every frame while the loop should sound; it fades out by itself when nobody asks for it.
 func loop(n: String, vol: float, pitch := 1.0) -> void: _want[n] = [vol, pitch]
 
+func track() -> String: return _track
 func music(n: String) -> void:
 	if n == _track: return
 	_track = n; _cur = 1 - _cur

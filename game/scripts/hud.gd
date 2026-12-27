@@ -4,7 +4,7 @@ signal want(id: String)
 var player: Player
 var world: World
 var locked := false: set = _lock
-var b_fish: RoundBtn; var b_jump: RoundBtn; var b_run: RoundBtn; var b_pause: RoundBtn; var b_bag: RoundBtn; var b_dive: RoundBtn; var b_sub: RoundBtn; var b_home: RoundBtn; var _home := 0.0; var clock: Control; var _ck := ""
+var b_fish: RoundBtn; var b_jump: RoundBtn; var b_run: RoundBtn; var b_pause: RoundBtn; var b_bag: RoundBtn; var b_dive: RoundBtn; var b_sub: RoundBtn; var b_home: RoundBtn; var b_dodge: RoundBtn; var hearts: Control; var _hurt := 0.0; var _home := 0.0; var clock: Control; var _ck := ""
 var btns: Array[RoundBtn] = []
 var pill: PanelContainer; var pill_l: Label; var ctx := {}
 var tug: ColorRect; var tug_box: Control; var tug_fish: Label; var tug_hint: Label
@@ -20,7 +20,7 @@ func setup(p: Player, w: World) -> void:
 	player = p; world = w; Ui.full(self); mouse_filter = Control.MOUSE_FILTER_IGNORE; process_mode = Node.PROCESS_MODE_ALWAYS
 	edge = ColorRect.new(); edge.material = Mats.make("ui_edge"); edge.mouse_filter = Control.MOUSE_FILTER_IGNORE; edge.visible = false; Ui.full(edge); add_child(edge)
 	_pad = Control.new(); _pad.mouse_filter = Control.MOUSE_FILTER_IGNORE; Ui.full(_pad); add_child(_pad); _pad.draw.connect(_draw_pad)
-	b_fish = _b("釣", 132); b_jump = _b("跳", 88); b_run = _b("跑", 88); b_pause = _b("", 62); b_bag = _b("背包", 62, 30); b_dive = _b("潛", 88); b_sub = _b("艇", 88); b_dive.visible = false; b_sub.visible = false; b_home = _b("回島", 62, 30); b_home.visible = false; clock = _canvas(_draw_clock)
+	b_fish = _b("釣", 132); b_jump = _b("跳", 88); b_run = _b("跑", 88); b_pause = _b("", 62); b_bag = _b("背包", 62, 30); b_dive = _b("潛", 88); b_sub = _b("艇", 88); b_dive.visible = false; b_sub.visible = false; b_home = _b("回島", 62, 30); b_home.visible = false; b_dodge = _b("閃", 118); b_dodge.visible = false; clock = _canvas(_draw_clock); hearts = _canvas(_draw_hearts); Game.bitten.connect(func(_n: int) -> void: _hurt = 1.0)
 	cross = _canvas(_draw_cross); gauge = _canvas(_draw_gauge)
 	chart = ColorRect.new(); chart.size = Vector2(236, 236); chart.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(chart)
 	var ct := TextureRect.new(); ct.texture = Fx.soft("dot"); ct.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ct.size = chart.size; ct.material = Mats.make("ui_chart", {height_tex = Sea.tex}); ct.mouse_filter = Control.MOUSE_FILTER_IGNORE; ct.name = "T"; chart.color = Color.TRANSPARENT; chart.add_child(ct)
@@ -37,7 +37,7 @@ func setup(p: Player, w: World) -> void:
 func _b(t: String, r: float, fs := 0) -> RoundBtn: var b := RoundBtn.new(t, r, fs); add_child(b); btns.append(b); return b
 func _canvas(f: Callable) -> Control: var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; Ui.full(c); c.draw.connect(f); add_child(c); return c
 func _place() -> void:
-	var v := size; b_fish.at(Vector2(v.x - 335, v.y - 215)); b_jump.at(Vector2(v.x - 125, v.y - 165)); b_run.at(Vector2(v.x - 150, v.y - 372)); b_pause.at(Vector2(v.x - 92, 92)); b_bag.at(Vector2(v.x - 238, 92)); b_home.at(Vector2(v.x - 384, 92))
+	var v := size; b_fish.at(Vector2(v.x - 335, v.y - 215)); b_jump.at(Vector2(v.x - 125, v.y - 165)); b_run.at(Vector2(v.x - 150, v.y - 372)); b_pause.at(Vector2(v.x - 92, 92)); b_bag.at(Vector2(v.x - 238, 92)); b_home.at(Vector2(v.x - 384, 92)); b_dodge.at(Vector2(255, v.y - 250))
 	chart.position = Vector2(28, 28); money.position = Vector2(284, 78); depth.position = Vector2(286, 140); buff.position = Vector2(286, 224); tug_box.position = Vector2(v.x * 0.5, v.y - 105); (edge.material as ShaderMaterial).set_shader_parameter("aspect", v.x / v.y); tip.size = Vector2(v.x, 50); tip.position = Vector2(0, v.y - 120)
 func _texts() -> void:
 	lv.queue_redraw(); money.text = "%d 元" % Game.s.money; var t := Game.step_text(); if t != step.text: step.text = t
@@ -94,7 +94,8 @@ func _drop(i: int) -> void: ## forget a finger without pressing anything
 func _down(i: int, p: Vector2) -> void:
 	_drop(i) # a lost finger-up must not leave the stick or a button stuck
 	for b in btns:
-		if b.hit(p): b.held = true; _touch[i] = "b%d" % btns.find(b); if b == b_fish: _fish_btn() 
+		if b.hit(p): b.held = true; _touch[i] = "b%d" % btns.find(b); if b == b_fish: _fish_btn()
+		if b.hit(p) and b == b_dodge: job().dodge()
 		if b.hit(p) and b == b_jump: _jump = true
 		if b.hit(p): return
 	if job().state == "fight": job().tap(); _k = 1.0; _touch[i] = "tap"; return
@@ -127,6 +128,7 @@ func _key(k: int) -> void:
 		KEY_SPACE: if job().state == "fight": job().tap(); _k = 1.0
 		else: _jump = true
 		KEY_F: _fish_btn()
+		KEY_Q: if job().state == "fight": job().dodge()
 		KEY_E: if not ctx.is_empty(): _act()
 		KEY_SHIFT: player.run = not player.run
 		KEY_B: want.emit("bag")
@@ -143,6 +145,8 @@ func _process(dt: float) -> void:
 	_name(b_fish, "叉" if dv else "釣"); _name(b_jump, "浮" if dv else "跳"); _name(b_run, "潛" if dv else "跑"); b_jump.visible = idle and (dv != null or not player.aboard); b_run.visible = b_jump.visible; b_run.on = 1.0 if player.run and dv == null else 0.0
 	var spot := player.can_dive(); b_dive.visible = spot; b_sub.visible = spot and player.aboard and not Game.s.subs.is_empty()
 	if spot: b_dive.at(b_run.center() if player.aboard else Vector2(size.x - 566, size.y - 150)); b_sub.at(b_jump.center()); b_dive.modulate.a = 1.0 if player.dive_ok(-1) == "" else 0.5; b_sub.modulate.a = 1.0 if player.dive_ok(0) == "" else 0.5
+	_hurt = maxf(0.0, _hurt - dt * 1.4); b_dodge.visible = fight and f.tug.danger; if b_dodge.visible: var hot: bool = f.tug.hit_in > 0.0; var ok: bool = hot and f.tug.hit_in <= Tug.SAFE; b_dodge.glow = 1.0 if ok else 0.0; b_dodge.modulate.a = 0.45 if f.tug.cool > 0.0 else 1.0; b_dodge.tint(Color("#fff0b0") if ok else (Color("#ff9a7a") if hot else Color(0.80, 0.94, 1.0)), Color(0.85, 0.42, 0.04, 0.92) if ok else (Color(0.55, 0.06, 0.05, 0.85) if hot else Color(0.02, 0.10, 0.15, 0.62)))
+	hearts.visible = (idle and (Game.s.hearts or Game.s.hp < Game.max_hp())) or b_dodge.visible; if hearts.visible: hearts.queue_redraw()
 	_home = maxf(0.0, _home - dt); b_home.visible = idle and player.away(); b_home.glow = 1.0 if _home > 0.0 else 0.0; if not b_home.visible: _home = 0.0
 	var ck := Game.clock_text(); clock.visible = idle; if ck != _ck: _ck = ck; clock.queue_redraw()
 	var can: bool = dv.armed() if dv else (player.aboard and Game.s.rod >= 0 and player.boat != null and Sea.depth(player.boat.position.x, player.boat.position.z) >= Fishing.MIN_DEPTH); b_fish.modulate.a = lerpf(b_fish.modulate.a, 1.0 if can or not idle else 0.55, 1.0 - exp(-dt * 8.0)); if dv: b_fish.glow = 1.0 if idle and not dv.aim.is_empty() else 0.0
@@ -151,10 +155,10 @@ func _process(dt: float) -> void:
 	tip.text = "" if dv and (dv.age > 9.0 or not idle) else ("按住「潛」往下、「浮」往上，準心對到生物就按「叉」" if dv else ("等魚上鉤……再按一次「釣」可以收竿" if f.state == "wait" else ("有魚上鉤！快按「釣」" if f.state == "bite" else ""))); tip.position.y = size.y - (272.0 if dv else 120.0)
 	tug_box.visible = fight; cross.visible = dv != null; gauge.visible = dv != null; if dv: cross.queue_redraw(); gauge.queue_redraw()
 	if fight:
-		_k = maxf(0.0, _k - dt * 7.0); _surge = lerpf(_surge, 1.0 if f.surge > 0.0 else 0.0, 1.0 - exp(-dt * 12.0)); _flow += dt * (0.4 + _k * 2.4); var m: ShaderMaterial = tug.material; m.set_shader_parameter("me", clampf(f.me, 0, 1)); m.set_shader_parameter("surge", _surge); m.set_shader_parameter("kick", _k); m.set_shader_parameter("flow", _flow); tug_fish.text = Db.FISH[f.sp].name
-		tug_hint.text = "%s在衝刺，頂住！" % Db.FISH[f.sp].name if f.surge > 0.0 else ("力氣差太多了，拚命點！" if f.tug.edge() > 1.5 else "連續點擊螢幕！"); tug_hint.scale = Vector2.ONE * (1.0 + 0.05 * sin(f.t * 14.0) + _k * 0.06); tug_hint.add_theme_color_override("font_color", Color("#ffb08a") if f.surge > 0.0 else Color.WHITE)
+		_k = maxf(0.0, _k - dt * 7.0); _surge = lerpf(_surge, 1.0 if f.surge > 0.0 else 0.0, 1.0 - exp(-dt * 12.0)); _flow += dt * (0.4 + _k * 2.4); var m: ShaderMaterial = tug.material; m.set_shader_parameter("me", clampf(f.me, 0, 1)); m.set_shader_parameter("surge", _surge); m.set_shader_parameter("kick", _k); m.set_shader_parameter("flow", _flow); tug_fish.text = Db.FISH[f.sp].name if Db.FISH.has(f.sp) else "？"
+		var bite_: bool = f.tug.hit_in > 0.0; tug_hint.text = ("快按「閃」！" if f.tug.hit_in <= Tug.SAFE else "牠要咬過來了……") if bite_ else "沉甸甸的……好像不是魚" if not Db.FISH.has(f.sp) else "%s在衝刺，頂住！" % Db.FISH[f.sp].name if f.surge > 0.0 else ("力氣差太多了，拚命點！" if f.tug.edge() > 1.5 else "連續點擊螢幕！"); tug_hint.scale = Vector2.ONE * (1.0 + 0.05 * sin(f.t * 14.0) + _k * 0.06); tug_hint.add_theme_color_override("font_color", Color("#ff7a5c") if bite_ else (Color("#ffb08a") if f.surge > 0.0 else Color.WHITE))
 	if bite: (edge.material as ShaderMaterial).set_shader_parameter("k", minf(1.0, f.t * 6.0)); var p := player.cam.unproject_position(f.bob.global_position + Vector3(0, 0.45, 0)); bang.position = p - Vector2(100, 210); bang.scale = Vector2.ONE * (minf(1.0, f.t * 7.0) + 0.10 * absf(sin(f.t * 13.0))); bang.rotation = sin(f.t * 22.0) * 0.06
-	else: edge.visible = dv != null and dv.press > 0.3; if edge.visible: (edge.material as ShaderMaterial).set_shader_parameter("k", smoothstep(0.3, 1.0, dv.press) * (0.8 + 0.2 * sin(dv.age * 6.0)))
+	else: var pk: float = smoothstep(0.3, 1.0, dv.press) * (0.8 + 0.2 * sin(dv.age * 6.0)) if dv else 0.0; pk = maxf(pk, _hurt * 1.5); edge.visible = pk > 0.01; if edge.visible: (edge.material as ShaderMaterial).set_shader_parameter("k", pk)
 	var pp := player.global_position; var far := smoothstep(300.0, 1300.0, Vector2(pp.x, pp.z).length()); var want_z := 230.0 if dv else (lerpf(340.0, 900.0, far) if player.aboard else 170.0); var z: float = lerpf(marks.get_meta("z", want_z), want_z, 1.0 - exp(-dt * 2.0)); marks.set_meta("z", z); var cm: ShaderMaterial = chart.get_node("T").material; cm.set_shader_parameter("center", Vector2(pp.x, pp.z)); cm.set_shader_parameter("span", z); chart.visible = idle; marks.queue_redraw(); _pad.queue_redraw()
 func _place_text(dv: Dive) -> String:
 	if dv: return "%s　海底 %d 公尺" % [Db.LAYERS[Db.layer_of(dv.depth())].short, int(-Sea.floor_y(dv.pos.x, dv.pos.z))]
@@ -172,6 +176,17 @@ func _draw_clock() -> void: ## sun or moon with the time of day, under the chart
 		clock.draw_circle(c, 14.5, Color("#dfe9ff"), true, -1, true)
 		for q: Array in [[Vector2(-5, -3), 3.2], [Vector2(3, 5), 2.5], [Vector2(4, -5), 1.8]]: clock.draw_circle(c + q[0], q[1], Color("#a9b8d8"), true, -1, true)
 	clock.draw_string_outline(Ui.bold(), Vector2(92, 310), _ck, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, 7, o); clock.draw_string(Ui.bold(), Vector2(92, 310), _ck, HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Ui.FOAM)
+static func heart(c: Vector2, r: float) -> PackedVector2Array:
+	var p := PackedVector2Array(); for i in 28: var a := TAU * i / 28.0; p.append(c + Vector2(16.0 * pow(sin(a), 3.0), -(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a))) * r / 16.0)
+	return p
+func _draw_hearts() -> void: ## 愛心: under the clock, or above the bar while something bites back. Around 閃 a ring closes in on the moment to press
+	var n := Game.max_hp(); var hp: int = Game.s.hp; var fight: bool = b_dodge.visible; var st := 50.0 if fight else 42.0; var r := 19.0 if fight else 16.0; var at := Vector2(size.x * 0.5 - (n - 1) * st * 0.5, size.y - 268.0) if fight else Vector2(54, 358)
+	for i in n:
+		var c := at + Vector2(i * st, 0); var k := r * (1.0 + (0.5 * _hurt if i == hp else 0.0)); hearts.draw_colored_polygon(heart(c, k + 5.0), Color(0, 0.05, 0.08, 0.72)); hearts.draw_colored_polygon(heart(c, k), Color("#ff4a5e") if i < hp else (Color("#ffffff") if i == hp and _hurt > 0.55 else Color(0.35, 0.42, 0.46, 0.75)))
+		if i < hp: hearts.draw_circle(c + Vector2(-k * 0.42, -k * 0.34), k * 0.17, Color(1, 1, 1, 0.75), true, -1, true)
+	if not fight or job().tug == null: return
+	var tg: Tug = job().tug; if tg.boss(): for i in int(Db.FISH[tg.sp].boss): var q := Vector2(size.x * 0.5 + (i - 1) * 44.0, size.y - 318.0); var on := i < tg.segs; var dm := PackedVector2Array([q + Vector2(0, -15), q + Vector2(12, 0), q + Vector2(0, 15), q + Vector2(-12, 0)]); hearts.draw_colored_polygon(dm, Color("#ff5a3c") if on else Color(0.2, 0.25, 0.28, 0.8)); dm.append(dm[0]); hearts.draw_polyline(dm, Color.WHITE, 2.5, true)
+	if tg.hit_in > 0.0: var c := b_dodge.center(); var u := clampf(tg.hit_in / Tug.WARN, 0.0, 1.0); var ok := tg.hit_in <= Tug.SAFE; hearts.draw_arc(c, b_dodge.r * (1.0 + 1.5 * u), 0.0, TAU, 64, Color("#ffe27a") if ok else Color("#ff5a3c"), 11.0 if ok else 7.0, true); hearts.draw_arc(c, b_dodge.r * (1.0 + 1.5 * Tug.SAFE / Tug.WARN), 0.0, TAU, 64, Color(1, 1, 1, 0.45), 3.0, true)
 func _draw_gauge() -> void: ## 水壓: how deep we are against what the body or the hull can take
 	var dv := player.dive; if dv == null or dv.state != "idle": return
 	var w := 520.0; var x := size.x * 0.5 - w * 0.5 + 50.0; var y := 62.0; var u := clampf(dv.depth() / (dv.limit * 1.25), 0.0, 1.0); var over: bool = dv.depth() > dv.limit; var c := Color("#5fe0f2") if not over else Color("#ff5a3c"); var o := Color(0, 0.07, 0.11, 0.8)
@@ -198,6 +213,8 @@ func _draw_marks() -> void:
 		for s: Dictionary in player.fishing.shoals: var q: Vector2 = put.call(s.node.position); if q.length() < rad - 1.0: marks.draw_circle(c + q, 5.0, Color("#ffe27a"), true, -1, true)
 	for b in world.buoys: var q: Vector2 = put.call(b.position); if q.length() < rad - 1.0: marks.draw_circle(c + q, 5.0, Ui.RED, true, -1, true)
 	var h: Vector2 = c + put.call(Vector3(0, 0, World.DOCK_Z + 8.0)); marks.draw_circle(h, 11.0, Ui.PAPER, true, -1, true); marks.draw_circle(h, 11.0, Ui.INK, false, 2.5, true); marks.draw_rect(Rect2(h - Vector2(4, 4), Vector2(8, 8)), Ui.INK)
+	if Game.s.house > 0: var ho: Vector2 = put.call(World.HOUSE); if ho.length() < rad - 1.0: ho += c; var hp := PackedVector2Array([ho + Vector2(-9, 8), ho + Vector2(-9, -2), ho + Vector2(0, -11), ho + Vector2(9, -2), ho + Vector2(9, 8)]); marks.draw_colored_polygon(hp, Color("#ffcf7a")); hp.append(hp[0]); marks.draw_polyline(hp, Ui.INK, 2.5, true)
+	var lu := player.fishing.lure; if lu and lu.state != "none": var lp: Vector2 = c + put.call(lu.position); marks.draw_circle(lp, 8.0 + 2.5 * sin(Sea.time * 5.0), Color("#ff5a5a") if lu.state == "trap" else Color("#f4fbff"), true, -1, true); marks.draw_circle(lp, 13.0, Color(1, 1, 1, 0.6), false, 2.0, true)
 	var al: Vector2 = put.call(World.ALTAR); if al.length() < rad - 1.0: al += c; marks.draw_colored_polygon(PackedVector2Array([al + Vector2(0, -10), al + Vector2(8, 0), al + Vector2(0, 10), al + Vector2(-8, 0)]), Color("#7feaff")); marks.draw_polyline(PackedVector2Array([al + Vector2(0, -10), al + Vector2(8, 0), al + Vector2(0, 10), al + Vector2(-8, 0), al + Vector2(0, -10)]), Ui.INK, 2.5, true)
 	if player.boat and (not player.aboard or player.dive): var q: Vector2 = c + put.call(player.boat.position); marks.draw_circle(q, 6.0, Ui.AQUA, true, -1, true); marks.draw_circle(q, 6.0, Ui.PAPER, false, 2.0, true)
 	var a := player.dive._face if player.dive else (player.boat.yaw if player.aboard else player.face); var f := Vector2(-sin(a), -cos(a)); var s := Vector2(-f.y, f.x); var tri := PackedVector2Array([c + f * 17.0, c - f * 11.0 + s * 11.0, c - f * 5.0, c - f * 11.0 - s * 11.0]); marks.draw_colored_polygon(tri, Color("#ff5a3c")); tri.append(tri[0]); marks.draw_polyline(tri, Color.WHITE, 2.5, true)

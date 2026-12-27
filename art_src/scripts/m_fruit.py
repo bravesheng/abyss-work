@@ -1,4 +1,4 @@
-"""渡劫果: 15 grades (設計稿 202612261055). Same crown and lightning-bolt leaf on all of them, colour and shape change with the grade."""
+"""渡劫果: 15 grades (設計稿 4). Same crown and lightning-bolt leaf on all of them, colour and shape change with the grade."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 PI = math.pi

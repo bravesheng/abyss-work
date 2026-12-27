@@ -8,7 +8,14 @@ func _ready() -> void:
 	out = args.get("out", "user://")
 	if args.has("shot") and OS.is_debug_build(): process_mode = Node.PROCESS_MODE_ALWAYS; run.call_deferred(args.shot)
 func snap(n: String) -> void:
-	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, n]); print("SNAP ", n)
+	if DisplayServer.window_can_draw(): await get_tree().process_frame
+	for i in 2: RenderingServer.force_draw(false) # a covered window is never drawn by itself, waiting for frame_post_draw would hang
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, n]); print("SNAP ", n)
+var _beat := 0; var _long := 0.0; var _n := 0; var _last := 0
+func _process(_dt: float) -> void: ## --beat: one line per second with frames and the longest one, to find stalls
+	if not args.has("beat"): return
+	var now := Time.get_ticks_msec(); _n += 1; _long = maxf(_long, now - _last); _last = now
+	if now - _beat >= 1000: print("BEAT %.1f frames %d longest %d ms draw %s focus %s" % [now / 1000.0, _n, int(_long), DisplayServer.window_can_draw(), DisplayServer.window_is_focused()]); _beat = now; _n = 0; _long = 0.0
 func frames(n: int) -> void:
 	for i in n: await get_tree().process_frame
 func run(which: String) -> void:
@@ -45,6 +52,14 @@ func run(which: String) -> void:
 		"touch": await _touch_loss()
 		"boats": await _boats()
 		"dread": await _dread()
+		"tide": await _tide()
+		"boss": await _boss()
+		"faint": await _faint()
+		"junk": await _junk()
+		"house": await _house()
+		"l3dive": await _l3_dive()
+		"mut": await _mut()
+		"tperf": await _tide_perf()
 	get_tree().quit()
 
 func _night() -> void: ## the island and the sea around the clock; --h=5.6,12,18.2,19,23 --v=name
@@ -57,8 +72,10 @@ func _thumbs() -> void: ## bake grid icons with alpha for gear and rings
 	var vp := SubViewport.new(); vp.size = Vector2i(512, 512); vp.transparent_bg = true; vp.own_world_3d = true; vp.msaa_3d = Viewport.MSAA_8X; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(vp)
 	var env := Environment.new(); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.75, 0.86, 0.95); env.ambient_light_energy = 0.75; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 5.0; var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
 	var k := DirectionalLight3D.new(); k.light_energy = 2.0; k.light_color = Color(1, 0.96, 0.88); k.rotation = Vector3(-0.8, 0.6, 0); vp.add_child(k); var cam := Camera3D.new(); cam.fov = 30.0; cam.position.z = 3.0; vp.add_child(cam)
-	var names: Array = ["mask"]; for q: Array in [["rod", 4], ["boat", 10], ["sub", 10], ["spear", 3], ["fruit", 15]]: for i in range(1, q[1] + 1): names.append("%s%d" % [q[0], i])
-	if args.has("only"): names = names.filter(func(n: String) -> bool: return n.begins_with(args.only))
+	var names: Array = ["mask"]; for q: Array in [["rod", 4], ["boat", 10], ["sub", 10], ["spear", 3], ["fruit", 15], ["house", 5], ["chest", 3]]: for i in range(1, q[1] + 1): names.append("%s%d" % [q[0], i])
+	for q: String in Db.JUNK: names.append("junk_" + q)
+	for q: String in Db.MATS: names.append("mat_" + q)
+	if args.has("only"): names = names.filter(func(n: String) -> bool: return Array(String(args.only).split(",")).any(func(o: String) -> bool: return n.begins_with(o)))
 	for n: String in names:
 		var r := Node3D.new(); vp.add_child(r); var m := Mats.model(n); r.add_child(m); var bb := AABB(); var first := true
 		for mi in Mats.find_meshes(m):
@@ -71,6 +88,8 @@ func _thumbs() -> void: ## bake grid icons with alpha for gear and rings
 		elif n.begins_with("sub"): r.scale *= 1.12; r.basis = Basis(Vector3.RIGHT, 0.28) * Basis(Vector3.UP, PI + 0.85) * Basis.from_scale(r.scale)
 		elif n.begins_with("fruit"): r.scale *= 0.96; r.basis = Basis(Vector3.RIGHT, 0.30) * Basis(Vector3.UP, (PI if n == "fruit13" else 0.35)) * Basis.from_scale(r.scale)
 		elif n.begins_with("boat"): r.scale *= 1.05; r.basis = Basis(Vector3.RIGHT, 0.42) * Basis(Vector3.UP, 0.95) * Basis.from_scale(r.scale)
+		elif n.begins_with("house"): r.scale *= 1.12; r.basis = Basis(Vector3.RIGHT, 0.24) * Basis(Vector3.UP, PI + 0.6) * Basis.from_scale(r.scale)
+		elif n.begins_with("chest") or n.begins_with("junk") or n.begins_with("mat_"): r.scale *= 0.98; r.basis = Basis(Vector3.RIGHT, 0.48) * Basis(Vector3.UP, (PI + 0.45) if n.begins_with("chest") else 0.5) * Basis.from_scale(r.scale)
 		else: r.scale *= 0.8; r.basis = Basis(Vector3.RIGHT, 0.2) * Basis(Vector3.UP, PI + 0.45) * Basis.from_scale(r.scale)
 		await frames(4); await RenderingServer.frame_post_draw; var im := vp.get_texture().get_image(); im.resize(256, 256, Image.INTERPOLATE_LANCZOS); im.save_png(ProjectSettings.globalize_path("res://assets/ui/th_%s.png" % n)); r.queue_free(); print("SNAP ", n)
 	if args.has("only") and args.only != "ring": return
@@ -195,7 +214,7 @@ func _extra() -> void: ## edge cases the main flow does not reach
 	await tap(h.b_fish.center()); await wait(1.2); await tap(h.b_fish.center()); await wait(0.4); check("reel in early", p.fishing.state == "idle")
 	p.boat.position = Vector3(0, 0, 425); p.boat.yaw = PI; p.yaw = PI; touch(0, Vector2(250, 950), true); await frames(2); drag(0, Vector2(250, 950), Vector2(250, 800)); await wait(2.4); await snap("e_layer2"); check("crossing into layer 2", m.world.layer == 1); p.boat.position = Vector3(0, 0, 1100); await wait(1.2); check("far boats slow down", p.boat.pace < 0.9 and p.boat.pace >= 0.22); await wait(3.0); await snap("e_far"); p.boat.position = Vector3(0, 0, Sea.EDGE - 4.0); p.boat.vel = p.boat.fwd() * 12.0; await wait(1.2); touch(0, Vector2(250, 800), false); check("chart edge holds", Vector2(p.boat.position.x, p.boat.position.z).length() < Sea.EDGE + 2.0); p.boat.position = Vector3(0, 0, 300); await wait(0.3)
 	for s: String in Db.FISH_ORDER: Game.peel(Game.add_fish(s, 1.2, Db.FISH[s].len[1]))
-	Game.peel(Game.add_fish("bream", 1.6, 70.0)); Game.s.lv = 20; for r: Dictionary in Game.s.rings: Game.toggle_equip(r.id)
+	Game.peel(Game.add_fish("bream", 1.6, 70.0)); Game.s.lv = 100; for r: Dictionary in Game.s.rings: Game.toggle_equip(r.id)
 	check("equip cap", Game.s.equip.size() == Db.EQUIP_MAX); await tap(h.b_bag.center()); await wait(0.8); check("bag button opens bag", m.book is Books.Bag); m.back(); await wait(0.6); await tap(h.b_pause.center()); await wait(0.8); check("pause button opens pause", m.book is Books.Pause); m.back(); await wait(0.6); m.back(); await wait(0.9); check("back opens pause", m.book != null and get_tree().paused); m.back(); await wait(0.6); check("back resumes", m.book == null and not get_tree().paused)
 	m._want("bag"); await wait(0.7); m.book.go(1); await wait(0.6); await snap("e_rings"); m.book._merge_all(); await wait(1.6); await snap("e_merged"); m.book._best(); await wait(0.5); await snap("e_best"); m.book.go(2); await wait(0.6); await snap("e_gear"); m.back(); await wait(0.6); m._want("shop"); await wait(0.6); m.book.go(1); await wait(0.6); await snap("e_shopboat"); m.book.go(2); await wait(0.5); await snap("e_shopdive"); m.book.go(3); await wait(0.6); await snap("e_shopsub"); m.back(); await wait(0.6)
 	m._want("pause"); await wait(0.5); m._pause_act("title"); await wait(2.4); m._title_pick("codex"); await wait(0.8); await snap("e_codex"); m.book.go(1); await wait(0.6); await snap("e_codex_fish"); m.book.go(5); await wait(0.6); await snap("e_codex_sub"); m.back(); await wait(0.5)
@@ -204,7 +223,9 @@ func _extra() -> void: ## edge cases the main flow does not reach
 func _gallery() -> void: ## contact sheet of models: --set=fish|boat|sub|misc
 	main().fade.visible = false; var L := CanvasLayer.new(); L.layer = 50; add_child(L); var bg := ColorRect.new(); bg.color = Color(0.02, 0.05, 0.07); Ui.full(bg); L.add_child(bg); var gr := GridContainer.new(); gr.columns = int(args.get("cols", "4")); Ui.full(gr); L.add_child(gr); var v := get_viewport().get_visible_rect().size; var set: String = args.get("set", "fish"); var names: Array = []
 	match set:
-		"fish": names = Db.FISH_ORDER.slice(5)
+		"fish": names = Db.FISH_ORDER.slice(int(args.get("from", "5")))
+		"house": for i in 6: names.append("house%d" % i)
+		"junk": names = ["junk_tire", "junk_boot", "junk_can", "junk_drift", "junk_net", "junk_bottle", "mat_wood", "mat_iron", "mat_cloth", "mat_glass", "chest1", "chest2", "chest3", "lure"]
 		"boat": for i in range(1, 11): names.append("boat%d" % i)
 		"sub": for i in range(1, 11): names.append("sub%d" % i)
 		"misc": names = ["spear1", "spear2", "spear3", "bolt"]
@@ -213,7 +234,7 @@ func _gallery() -> void: ## contact sheet of models: --set=fish|boat|sub|misc
 	if args.has("n"): names = Array(String(args.n).split(","))
 	var rows := ceili(names.size() / float(gr.columns))
 	for n: String in names:
-		var s := Showcase.new(); s.custom_minimum_size = Vector2(v.x / gr.columns - 6, v.y / rows - 6); gr.add_child(s); if set == "fish": s.fish(n)
+		var s := Showcase.new(); s.custom_minimum_size = Vector2(v.x / gr.columns - 6, v.y / rows - 6); gr.add_child(s); if set == "fish": s.fish(n, 0, false, false, int(args.get("mut", "0")))
 		elif set == "ring": var gs := n.split("s"); s.rings(int(gs[0]), int(gs[1]) if gs.size() > 1 else 0)
 		else: s.model(n)
 		s.idle = 0.0; s.hold = true
@@ -224,7 +245,7 @@ func _rich(slot: int) -> void: ## a player who owns everything, for tests
 	Game.codex = Game.BLANK.duplicate(true); await main().enter(slot); await wait(0.5); Game.s.money = 999999
 	for k: String in ["rod", "boat", "gear", "spear", "sub"]: for i in Db.table(k).size(): Game.buy(k, i)
 	for q: Array in [["bream", 1.4], ["mackerel", 1.3], ["crab", 1.2], ["eel", 1.2], ["diver", 1.3]]: Game.peel(Game.add_fish(q[0], q[1], 50.0))
-	var lv0: int = Game.s.lv; Game.s.lv = 40; Game.equip_best(); Game.s.lv = lv0; main().player.refresh(); await wait(0.3)
+	var lv0: int = Game.s.lv; Game.s.lv = 45; Game.equip_best(); Game.s.lv = lv0; main().player.refresh(); await wait(0.3)
 func _at(x: float, z: float, k := 9) -> void: ## teleport aboard to a spot at sea
 	var p: Player = main().player; Game.s.boat = k; p.refresh(); if not p.aboard: p.position = Vector3(0.5, 1.3, 44.0); await wait(0.2); p.act("board")
 	p.boat.position = Vector3(x, 0, z); p.boat.vel = Vector3.ZERO; p.boat.yaw = 2.4; p.yaw = 2.4; await wait(0.4)
@@ -286,14 +307,14 @@ func _rules() -> void: ## merging, levels, equip best, codex and old saves, no r
 	for g in 15: for st in 4: if g * 4 + st > 0: var a: float = Db.grade_mult(g + 1, st); var b: float = Db.grade_mult(g + 1, st - 1) if st > 0 else Db.grade_mult(g, 3); if a <= b: check("power grows at %d-%d" % [g + 1, st], false)
 	Game.save_game(); Game.start(1); check("stars survive saving", Game.ring(w.id).get("st", -1) == w.st and typeof(Game.ring(w.id).st) == TYPE_INT); Game.active = false
 	var old := {v = 1, money = 777, rods = [0, 1], rod = 1, boats = [0], boat = 0, gear = {mask = true}, fish = [{id = 1, sp = "crab", q = 1.0, cm = 12.0, g = 1, ring = true}], rings = [{id = 2, sp = "bream", g = 1, q = 1.2}], equip = [2], uid = 3, caught = 9, best = {crab = 12.0, bream = 50.0}, buff = {}, time = 60.0, step = 1, pos = [], stamp = 5.0}; Game._write(Game.path(2), old); Game.start(2)
-	check("old save opens", Game.s.money == 777 and Game.s.rings[0].st == 0 and Game.s.v == 3 and Game.s.equip == [2]); check("old save gets levels", Game.s.lv == 2 and Game.s.xp == 150); check("old save mask in codex", Game.codex.gear.has("mask")); Game.save_game(); Game.start(2); check("levels only once", Game.s.lv == 2 and Game.s.xp == 150)
-	_rules_120()
+	check("old save opens", Game.s.money == 777 and Game.s.rings[0].st == 0 and Game.s.v == 4 and Game.s.equip == [2]); check("old save gets levels", Game.s.lv == 2 and Game.s.xp == 150); check("old save mask in codex", Game.codex.gear.has("mask")); Game.save_game(); Game.start(2); check("levels only once", Game.s.lv == 2 and Game.s.xp == 150)
+	_rules_120(); _rules_130()
 	for s: String in Db.FISH_ORDER: check("assets " + s, ResourceLoader.exists("res://assets/models/fish_%s.glb" % s) and ResourceLoader.exists(Books.fish_tex(s)))
 	for k: String in ["rod", "boat", "sub", "spear", "gear", "fruit"]: for i in Db.table(k).size(): if not ResourceLoader.exists(Books.gear_thumb(k, i)) or not ResourceLoader.exists("res://assets/models/%s.glb" % Books.gear_model(k, i)): check("assets %s %d" % [k, i], false)
-	for d in [2, 5, 10, 30, 60, 100, 150, 199, 210, 300, 500, 700, 900, 999]: check("something lives at %d m" % d, d < 4 or not Db.species(d).is_empty())
+	for d in [2, 5, 10, 30, 60, 100, 150, 199, 210, 300, 500, 700, 900, 999, 1000, 1100, 1300, 1500, 1700, 1799]: check("something lives at %d m" % d, d < 4 or not Db.species(d).is_empty())
 	Game.active = false; for i in 3: Game.erase(i + 1)
 func _mk(g: int, id: int, st := 0) -> Dictionary: return {id = id, sp = ["mackerel", "jack", "eel"][mini(g, 3) - 1], g = g, st = st, q = 1.0}
-func _rules_120() -> void: ## 設計稿 202612261055: ring levels, 渡劫, 渡劫果, veterans, night
+func _rules_120() -> void: ## 設計稿 4: ring levels, 渡劫, 渡劫果, veterans, night
 	Game.start(3); check("yellow needs LV 5, purple LV 15", Db.ring_lv(1) == 1 and Db.ring_lv(2) == 5 and Db.ring_lv(3) == 15); Game.s.lv = 4; Game.s.rings = [_mk(2, 1), _mk(1, 2)]
 	check("LV 4 cannot wear yellow", not Game.toggle_equip(1) and Game.s.equip.is_empty()); check("white is free", Game.toggle_equip(2)); Game.equip_best(); check("equip best skips locked rings", Game.s.equip == [2]); Game.s.lv = 5; check("LV 5 can", Game.toggle_equip(1)); Game.s.equip = []; Game.s.lv = 4
 	check("sheet: LV 4 forces yellow = 4+5+1", Db.trial_gain(2, 4) == 6); check("sheet: LV 11 forces purple = 11+15+4", 11 + Db.trial_gain(3, 11) == 30); var w := Game.trial_win(Game.ring(1)); check("success", w.from == 4 and Game.s.lv == 10 and Game.s.equip == [1])
@@ -316,6 +337,115 @@ func _rules_120() -> void: ## 設計稿 202612261055: ring levels, 渡劫, 渡�
 	var o := {v = 2, lv = 3, xp = 40, seen = {"ring:1-0": 1, "ring:2-0": 1}, money = 5, rods = [0], rod = 0, boats = [0], boat = 0, gear = {}, fish = [], rings = [{id = 2, sp = "jack", g = 2, st = 0, q = 1.0}, {id = 3, sp = "eel", g = 3, st = 0, q = 1.0}], equip = [2, 3], uid = 9, caught = 9, best = {}, buff = {}, time = 60.0, step = 1, pos = [], stamp = 5.0, subs = [], sub = -1, spears = [], spear = -1, deepest = 0.0}
 	Game._write(Game.path(3), o); Game.start(3); check("veteran with yellow and purple +30", Game.s.lv == 33 and Game.s.xp == 40 and Game.s.equip == [2, 3] and Game.gift != ""); print("TEST INFO ", Game.gift); Game.gift = ""; Game.save_game(); Game.start(3); check("only once", Game.s.lv == 33 and Game.gift == "")
 	o.rings = [o.rings[0]]; o.equip = [2]; Game._write(Game.path(3), o); Game.start(3); check("yellow only +10", Game.s.lv == 13); o.rings = []; o.equip = []; o.seen = {"ring:1-0": 1}; Game._write(Game.path(3), o); Game.gift = ""; Game.start(3); check("neither: nothing", Game.s.lv == 3 and Game.gift == ""); Game.active = false
+func _rules_130() -> void: ## 設計稿 5: LV 45 / LV 100, hearts, 垃圾, 寶箱, the house, night mutations, layer 3
+	Game.start(2); check("black needs LV 45, red LV 100", Db.ring_lv(4) == 45 and Db.ring_lv(5) == 100); check("sheet: LV 45 + 45 = 90", 45 + Db.trial_gain(4, 45) == 90); check("sheet: LV 40 gets 45 + 5", Db.trial_gain(4, 40) == 50); for g in range(2, 16): if Db.ring_lv(g) <= Db.ring_lv(g - 1): check("ring levels grow at %d" % g, false)
+	Game.s.lv = 45; Game.s.rings = [_mk(4, 1), _mk(4, 2), _mk(1, 3)]; Game.s.rings[1].q = 1.3; check("one 黑環 of the wearable ones is offered", Game.trial_rings().map(func(r: Dictionary) -> int: return r.id) == [2]); Game.toggle_equip(2); var w := Game.trial_win(Game.ring(2)); check("渡劫 at exactly 45 gives 90", Game.s.lv == 90 and Game.s.equip == [2] and w.off.is_empty()); check("only once per grade", Game.trial_rings().is_empty()); Game.s.rings.append(_mk(5, 4)); check("a locked 紅環 is offered", Game.trial_ok(Game.ring(4)))
+	Game.s.equip = [2]; Game.s.passed = []; Game.s.rings = [_mk(4, 2)]; check("losing with a worn ring counts it once", Game.trial_lose(Game.ring(2)).size() == 1 and Game.s.rings.is_empty() and Game.s.equip.is_empty()); check("storm without missing levels", Db.storm(4, 45) < Db.storm(4, 40) and Db.bolts(4, 45) == 7)
+	Game.s.lv = 30; Game.s.rings = [_mk(4, 7)]; Game.s.equip = [7]; Game.save_game(); Game.start(2); check("black rings worn before stay on", Game.can_wear(Game.ring(7)) and Game.s.equip == [7])
+	Game.s.clock = 12.0; check("no mutation by day", Game.mut_now() == 0); Game.s.clock = 22.0; var n := [0, 0, 0, 0]; for i in 4000: n[Game.mut_now()] += 1
+	check("every night catch has changed", n[0] == 0 and n[1] > n[2] and n[2] > n[3] and n[3] > 150); var a := Game.add_fish("mackerel", 1.0, 30.0); var b := Game.add_fish("mackerel", 1.0, 30.0, 2); check("mutation pays", Db.fish_price(b) == Db.fish_price(a) * 3); b.k = 0.5; check("a torn 美人魚 pays half", Db.fish_price(b) == int(round(Db.FISH.mackerel.price * 1.5))); Game.save_game(); Game.start(2); check("mutation survives saving", Game.s.fish[-1].mut == 2 and typeof(Game.s.fish[-1].mut) == TYPE_INT)
+	check("five hearts", Game.s.hp == 5 and Game.max_hp() == 5); check("red and above is dangerous", Db.dangerous("ghost") and Db.dangerous("echo") and not Db.dangerous("mermaid") and not Db.dangerous("junk:can")); for i in 4: Game.hurt()
+	check("one heart left", Game.s.hp == 1 and Game.s.hearts); check("the fifth bite is the last", Game.hurt()); Game.faint(); check("half the hearts after waking", Game.s.hp == 3); Game.active = true; for i in 60: Game._process(1.0)
+	check("a heart grows back", Game.s.hp == 4); Game.eat(Game.s.fish[0]); check("food heals", Game.s.hp == 5)
+	var x := Game.add_junk("drift"); Game.add_junk("drift"); Game.add_junk("can"); check("trash is counted", x.new and Game.s.junk == {drift = 2, can = 1}); check("分解", Game.break_junk("drift") == {wood = 4} and Game.s.junk.drift == 1 and Game.s.mats.wood == 4); check("全部分解", Game.break_all() == {wood = 4, iron = 3} and Game.s.junk.is_empty() and Game.s.mats == {wood = 8, iron = 3})
+	for l: int in [1, 2, 3]:
+		var m0: int = Game.s.money; var c := Game.open_chest(l); var k := 0
+		for m: String in c.mats: k += c.mats[m]
+		if c.money < Db.CHESTS[l - 1].money[0] - 5 or Game.s.money != m0 + c.money or k != Db.CHESTS[l - 1].mats: check("chest %d" % l, false)
+	Game.s.mats = {}; Game.s.money = 199; check("199 元 is not enough", not Game.can_build()); Game.s.money = 200; check("200 元 builds the house", Game.build() and Game.s.house == 1 and Game.s.money == 0 and Game.max_hp() == 5); check("money does not buy the next one", not Game.can_build())
+	for i in range(1, 5): Game.s.mats = Db.HOUSES[i].mats.duplicate(); check("house %d from materials" % (i + 1), Game.build() and Game.s.house == i + 1 and Game.max_hp() == 5 + i and Game.s.mats.values().all(func(q: int) -> bool: return q == 0))
+	check("the fifth is the last", Game.house_next().is_empty() and not Game.can_build()); Game.s.hp = 2; Game.s.clock = 23.0; var d0: int = Game.s.day; Game.s.awake = 9.0; check("bed at night", Game.can_rest()); Game.rest(); check("wakes at dawn, healed", Game.is_day() and Game.s.day == d0 + 1 and Game.s.hp == 9 and not Game.can_rest()); Game.s.awake = 5.0; Game.rest(); check("sleeps until evening", not Game.is_day() and Game.s.day == d0 + 1)
+	Game.add_junk("net"); Game.save_game(); Game.start(2); check("house and junk survive saving", Game.s.house == 5 and typeof(Game.s.house) == TYPE_INT and typeof(Game.s.junk.net) == TYPE_INT and typeof(Game.s.hp) == TYPE_INT)
+	Sea.load_heights(); check("1000 m at the shelf, 1800 m at the edge", absf(Sea.depth(0, Sea.SHELF) - 1000.0) < 1.0 and absf(Sea.depth(0, Sea.EDGE) - 1800.0) < 1.0); check("three layers", Db.layer_of(199) == 0 and Db.layer_of(999) == 1 and Db.layer_of(1000) == 2 and Db.LAYERS[1].short == "暮色棚緣" and Db.LAYERS[2].short == "溺流黑潮"); var last := 0.0
+	for r in range(1500, 2300, 20):
+		var q := Sea.depth(r * 0.6, r * 0.8)
+		if q < last - 14.0: check("the slope keeps falling at %d" % r, false)
+		last = q
+	var third := Db.FISH_ORDER.filter(func(s: String) -> bool: return Db.FISH[s].layer == 3); check("ten creatures, five black, five red", third.map(func(s: String) -> String: return Db.FISH[s].name) == ["黑龍魚", "太平洋蝰魚", "大王具足蟲", "黑角鮟鱇", "美人魚", "鬼鯊", "腔棘魚", "深海大吞噬鰻", "複聲腔鰻", "紅潮燈籠骸"] and third.slice(0, 5).all(func(s: String) -> bool: return Db.FISH[s].ring == 4) and third.slice(5).all(func(s: String) -> bool: return Db.FISH[s].ring == 5))
+	var g := Tug.new("ghost", 12.0); var hits := 0; var good := 0
+	for i in 6000:
+		g.me = 0.5; g.step(0.02); if g.ev == "hit": hits += 1
+		if good < 5 and g.hit_in > 0.0 and g.hit_in < 0.4: if g.dodge(): good += 1
+	check("bites come, 閃 avoids them", good == 5 and hits > 10); g = Tug.new("ghost", 12.0); g.hit_in = 0.9; check("too early does not count", not g.dodge() and g.cool > 0.0); g.hit_in = 0.3; check("and blocks for a moment", not g.dodge()); g = Tug.new("diver", 12.0); for i in 1000: g.me = 0.5; g.step(0.02); if g.ev != "": check("purple fish do not bite", false)
+	g = Tug.new("echo", 12.0); var ph := 0; for i in 3: g.me = 1.2; if g.step(0.001) == 0 and g.ev == "phase": ph += 1
+	check("the 魔王 has to be beaten three times", ph == 2 and g.segs == 1); Game.active = false
+func _pull(job: Callable, h: Hud, dodge := true, tag := "") -> int: ## taps like a player, and presses 閃 when the ring closes; returns dodges
+	var n := 0; var ok := 0; var shot := {}; var t0 := Time.get_ticks_msec()
+	while job.call() != null and job.call().state == "fight" and n < 900 and Time.get_ticks_msec() - t0 < 80000:
+		var tg: Tug = job.call().tug
+		if tag != "" and tg.hit_in > 0.0 and tg.hit_in < 0.42 and not shot.has("warn"): shot.warn = 1; await snap(tag + "_warn")
+		if dodge and tg.hit_in > 0.02 and tg.hit_in < 0.45 and tg.cool <= 0.0: await tap(h.b_dodge.center(), 3); ok += 1
+		if tag != "" and tg.me > 0.6 and not shot.has("mid"): shot.mid = 1; await snap(tag + "_mid")
+		await tap(Vector2(1000 + (n % 2) * 90, 600), n % 2); n += 1; await wait(0.07)
+	print("TEST INFO pull ", tag, " taps ", n, " dodges ", ok, " sec ", (Time.get_ticks_msec() - t0) / 1000.0, " hp ", Game.s.hp); return ok
+func _strong(lv := 100) -> void:
+	Game.s.lv = lv; Game.s.rings = []
+	for i in 8: Game.s.rings.append({id = 700 + i, sp = ["diver", "diver", "diver", "diver", "eel", "eel", "bream", "lantern"][i], g = 4, st = 1, q = 1.3})
+	Game.s.equip = range(700, 708); Game.changed.emit(); print("TEST INFO power ", Game.power(), " ", Books.stat_line())
+func _tide() -> void: ## 溺流黑潮 from above, by day and by night, and the voice on the water
+	await _rich(1); var m: Variant = main(); var p: Player = m.player; Game.s.clock = 12.0; await _at(0, 1484, 9); await wait(1.0); await snap("ti_edge"); p.boat.yaw = PI; p.yaw = PI; touch(0, Vector2(250, 950), true); await frames(2); drag(0, Vector2(250, 950), Vector2(250, 800)); await wait(2.6); check("crossing into layer 3", m.world.layer == 2); await snap("ti_banner"); touch(0, Vector2(250, 800), false)
+	await _at(0, 2040, 9); p.boat.yaw = PI; p.yaw = PI; await wait(5.0); await snap("ti_day"); var lu: Lure = p.fishing.lure; lu.next = 0.0; await wait(0.8); check("somebody calls", lu.state == "call" and lu.fig.visible); check("over deep water", Sea.depth(lu.position.x, lu.position.z) > 1450.0)
+	lu.position = p.boat.position + Vector3(4, 0, 34); var d := lu.position - p.boat.position; p.yaw = atan2(-d.x, -d.z); await wait(1.6); await snap("ti_lure"); p.cam.fov = 60.0; await wait(0.2)
+	p.boat.position += d * 0.35; await wait(0.4); check("it sinks when the boat comes near", lu.state in ["sink", "trap"]); await wait(1.9); check("the spot stays", lu.state == "trap" and lu.here(p.boat.position)); await snap("ti_trap"); lu.gone()
+	Game.s.clock = 22.5; await wait(4.0); await snap("ti_night"); p.boat.position = Vector3(0, 0, Sea.EDGE - 4.0); p.boat.vel = p.boat.fwd() * 12.0; await wait(1.0); check("chart edge holds", Vector2(p.boat.position.x, p.boat.position.z).length() < Sea.EDGE + 2.0)
+func _boss() -> void: ## 複聲腔鰻 through the real buttons
+	await _rich(1); var m: Variant = main(); var h: Hud = m.hud; var p: Player = m.player; Game.s.clock = float(args.get("clock", "12")); _strong(); await _at(0, 2060, 9); await wait(1.0); check("no hearts before the first bite back", not h.hearts.visible); var lu: Lure = p.fishing.lure; lu.appear(p.boat.position + Vector3(10, 0, 18)); await wait(2.6); check("trap set", lu.state == "trap"); await tap(h.b_fish.center()); check("bite", await _until(p, "bite", 12.0)); check("the 魔王 is on the hook", p.fishing.sp == "echo")
+	await tap(h.b_fish.center()); await wait(0.4); check("閃 button and hearts appear", h.b_dodge.visible and h.hearts.visible and p.fishing.state == "fight"); await snap("bo_start"); var ok := await _pull(func() -> Variant: return p.fishing, h, true, "bo"); check("dodged at least twice", ok >= 2); check("hearts kept", Game.s.hp >= 4); await wait(1.7); check("landed", m.catching != null and Game.s.best.has("echo")); await snap("bo_catch"); m.back(); await wait(0.9); check("hearts stay on screen", h.hearts.visible); await snap("bo_after"); print("TEST INFO step ", Game.step_text())
+func _faint() -> void: ## no 閃: five bites, then waking up ashore; once by rod at the fire, once from the submarine at home
+	await _rich(1); var m: Variant = main(); var h: Hud = m.hud; var p: Player = m.player; Game.s.clock = 12.0; _strong(); await _at(0, 2060, 9); Game.s.hp = 2; await tap(h.b_fish.center()); await _until(p, "bite", 12.0); p.fishing.sp = "coela"; var f0: int = Game.s.fish.size(); await tap(h.b_fish.center())
+	var t0 := Time.get_ticks_msec(); while p.fishing.state == "fight" and Time.get_ticks_msec() - t0 < 40000: p.fishing.tug.me = 0.5; await frames(1)
+	check("the rod fight ends without hearts", Game.s.hp == 0); await wait(0.25); await snap("fa_hit"); await wait(4.0); check("awake by the fire", not p.aboard and p.position.distance_to(World.CAMP) < 4.0 and Game.s.hp == 3 and not m.busy); check("the fish is gone", Game.s.fish.size() == f0 and p.fishing.fish_node == null); await snap("fa_wake")
+	Game.s.house = 3; Game.s.hp = 1; Game.changed.emit(); await _at(0, 2060, 9); var dv := await _down(8, 1500.0); check("submarine down", dv != null); if dv == null: return
+	var o := _put_fish(dv, "gulper", Vector3(0, 0, -9)); await _aim_at(dv, o); await tap(h.b_fish.center()); await wait(0.9); check("harpoon holds a red fish", dv.state == "fight"); t0 = Time.get_ticks_msec(); while is_instance_valid(dv) and dv.state == "fight" and Time.get_ticks_msec() - t0 < 30000: dv.tug.me = 0.5; await frames(1)
+	await wait(4.6); check("awake at the front door", p.dive == null and not m.world.under and not p.aboard and p.position.distance_to(World.DOOR) < 3.0 and Game.s.hp == 4); await snap("fa_home"); check("offered to go in", h.ctx.get("id", "") == "house"); var z0 := p.position; touch(0, Vector2(250, 950), true); await frames(2); drag(0, Vector2(250, 950), Vector2(250, 1090)); await wait(0.8); touch(0, Vector2(250, 1090), false); check("can walk away", p.position.distance_to(z0) > 1.0)
+func _put_fish(dv: Dive, sp: String, off: Vector3, mut := 0) -> Dictionary: ## one creature right in front
+	for o in dv.fishes: o.n.queue_free()
+	dv.fishes.clear(); var p: Player = main().player; var b := Basis(Vector3.UP, p.yaw); var n := Fishing.fish_model(sp, mut); dv.add_child(n); var f: Dictionary = Db.FISH[sp]; var side := b * Vector3(1, 0, 0); n.get_meta("mat").set_shader_parameter("rim_k", {ghost = 0.16, bones = 0.12, isopod = 0.26}.get(sp, 0.62)); n.get_meta("mat").set_shader_parameter("dim", {ghost = 0.40, bones = 0.55, isopod = 0.60}.get(sp, 1.0))
+	var o := {n = n, m = n.get_meta("mat"), mut = mut, sp = sp, f = f, u = 0.5, q = 1.1, cm = f.len[1], sc = f.show * 1.5, pos = dv.pos + b * off, dir = side, want = side, turn = 9.0, flee = 0.0, ph = 0.0, lead = {}, off = Vector3.ZERO, camo = 0.0, seen = 0.0}
+	if f.has("light"): var li := OmniLight3D.new(); li.light_color = Color(f.light); li.light_energy = 2.2; li.omni_range = 7.0; li.position = Vector3(-0.42, 0.0, 0.06) if sp != "bones" else Vector3(-0.06, 0.0, 0.14); n.add_child(li); o.li = li
+	dv.fishes.append(o); return o
+func _l3_dive() -> void: ## 溺流黑潮 from inside; --part=views|fight
+	await _rich(1); var m: Variant = main(); var h: Hud = m.hud; var p: Player = m.player; Game.s.clock = 12.0; _strong()
+	if args.get("part", "views") == "views":
+		for q: Array in [[1640, 1060.0, "dragon"], [1800, 1260.0, "mermaid"], [2060, 1540.0, "ghost"], [2230, 1700.0, "bones"], [2230, 1700.0, "echo"], [2230, 1650.0, "gulper"], [2060, 1500.0, "seadevil"]]:
+			await _at(0, q[0], 9); var dv := await _down(9, q[1]); if dv == null: check("dive", false); continue
+			p.pitch = -0.08; await wait(1.6); if q[2] in ["dragon", "ghost", "bones"]: await snap("l3_at%d" % int(q[1])); print("TEST INFO at ", int(dv.depth()), " fish ", dv.fishes.map(func(x: Dictionary) -> String: return x.sp))
+			var o := _put_fish(dv, q[2], Vector3(0.5, 0.6, -8.5)); await _aim_at(dv, o); await wait(0.5); await snap("l3_" + q[2]); dv.surface(); await wait(1.3)
+		return
+	await _at(0, 2060, 9); var dv := await _down(9, 1500.0); var o := _put_fish(dv, "ghost", Vector3(0, 0, -9)); await _aim_at(dv, o); await tap(h.b_fish.center()); await wait(0.9); check("fight under water", dv.state == "fight" and h.b_dodge.visible); var ok := await _pull(func() -> Variant: return p.dive, h, true, "l3f"); check("dodged", ok >= 1); await wait(1.6); check("caught", m.catching != null and Game.s.best.has("ghost")); await snap("l3f_catch"); m.back(); await wait(0.9); check("still diving", p.dive == dv and dv.state == "idle")
+	Game.s.clock = 22.0; for x: Dictionary in dv.fishes: x.n.queue_free()
+	dv.fishes.clear(); for i in 60: dv._spawn(true)
+	check("night fish have changed", dv.fishes.size() > 5 and dv.fishes.all(func(x: Dictionary) -> bool: return x.mut > 0)); var p0 := dv.pos; await wait(2.0); check("the current pulls", dv.pos.distance_to(p0) > 0.3 or dv.state != "idle"); await snap("l3f_night")
+func _junk() -> void: ## 垃圾 and 寶箱 on the hook, then taken apart
+	await _rich(1); var m: Variant = main(); var h: Hud = m.hud; var p: Player = m.player; Game.s.clock = 12.0; await _at(-60, 190, 2)
+	for q: Array in [["junk:tire", "a"], ["junk:drift", "b"], ["chest:1", "c"], ["chest:3", "d"]]:
+		await tap(h.b_fish.center()); check("bite " + q[0], await _until(p, "bite", 12.0)); p.fishing.sp = q[0]; p.fishing.mut = 0; await tap(h.b_fish.center()); await wait(0.5); await snap("ju_fight_" + q[1]); check("no 閃 for " + q[0], not h.b_dodge.visible); await _pull(func() -> Variant: return p.fishing, h); await wait(1.9); check("shown " + q[0], m.catching != null); var mo: int = Game.s.money
+		if q[0].begins_with("junk"):
+			await snap("ju_" + q[1])
+			if q[1] == "b": m.catching._b2(); await wait(1.2); await snap("ju_break"); check("taken apart", Game.s.mats.get("wood", 0) >= 4 and not Game.s.junk.has("drift")); m.catching._b2()
+		else: await wait(1.6); await snap("ju_" + q[1]); check("chest pays", Game.s.chests > 0 and mo > 0 and m.catching.b2.enabled); m.catching._b2()
+		if m.catching and q[1] == "a": m.catching._b1()
+		await wait(1.0); check("view closed " + q[0], m.catching == null)
+	check("tire kept", Game.s.junk.get("tire", 0) == 1); for k: String in Db.JUNK: Game.add_junk(k)
+	m._want("bag"); await wait(0.6); m.book.go(4); await wait(0.7); await snap("ju_bag"); m.book._break_all(); await wait(0.7); check("all apart", Game.s.junk.is_empty()); await snap("ju_mats"); m.back(); await wait(0.5); var cnt := {fish = 0, junk = 0, chest = 0}; p.fishing._target = p.boat.position
+	for i in 3000: p.fishing._pick(); cnt[p.fishing.sp.split(":")[0] if ":" in p.fishing.sp else "fish"] += 1
+	check("mostly fish, some trash, few chests", cnt.junk > 360 and cnt.junk < 620 and cnt.chest > 70 and cnt.chest < 190); print("TEST INFO of 3000 bites ", cnt)
+func _house() -> void: ## the plot, five houses, the bed
+	await _rich(1); var m: Variant = main(); var h: Hud = m.hud; var p: Player = m.player; Game.s.clock = 11.0; Game.s.money = 250; Game.s.mats = {}; var look := func(d: float, up: float) -> void: var f := (World.DOOR - World.HOUSE).normalized(); p.position = World.HOUSE + f * d + Vector3(0, up, 0); var v := World.HOUSE - p.position; p.yaw = atan2(-v.x, -v.z) + 0.25; p.pitch = 0.10; p._snap = true
+	look.call(9.0, 0.6); await wait(1.0); await snap("ho_plot"); p.position = World.DOOR + Vector3(0.4, 0.3, 0.1); await wait(0.7); check("the plot is offered", h.ctx.get("id", "") == "house"); await tap(h.pill.position + h.pill.size * 0.5); await wait(0.9); check("house page", m.book is Books.House); await snap("ho_page0"); m.book.built.emit(); await wait(2.6); check("built for 200", Game.s.house == 1 and Game.s.money == 50 and m.book == null and m.world._built == 1); await snap("ho_built")
+	for i in range(1, 5): Game.s.mats = Db.HOUSES[i].mats.duplicate(); Game.build(); look.call(11.0 + i * 0.6, 0.8); await wait(1.6); await snap("ho_%d" % (i + 1))
+	Game.s.clock = 21.0; await wait(1.5); await snap("ho_night"); check("lamp lit", m.world.house_lamp.visible); p.position = World.DOOR + Vector3(0.5, 0.3, 0.2); await wait(0.8); check("door still reachable", h.ctx.get("text", "") == "回家"); var from := World.HOUSE + (World.DOOR - World.HOUSE).normalized() * 8.0; p.position = from + Vector3(0, 0.4, 0); var v2 := World.HOUSE - from; p.yaw = atan2(-v2.x, -v2.z); touch(0, Vector2(250, 950), true); await frames(2); drag(0, Vector2(250, 950), Vector2(250, 800)); await wait(3.4); touch(0, Vector2(250, 800), false); var dd := Vector2(p.position.x - World.HOUSE.x, p.position.z - World.HOUSE.z).length(); check("walls are solid", dd > 1.8 and dd < 5.0); print("TEST INFO stops at ", dd, " y ", p.position.y)
+	Game.s.hp = 2; m._want("house"); await wait(0.9); await snap("ho_page5"); m.book.rest.emit(); await wait(3.4); check("slept until dawn", Game.is_day() and Game.s.hp == 9 and m.book == null and not m.busy); await snap("ho_dawn"); m._want("house"); await wait(0.8); check("not sleepy yet", not Game.can_rest()); m.back(); await wait(0.5); m._want("pause"); await wait(0.8); await snap("ho_pause"); m.back(); await wait(0.5)
+	Game.s.lv = 45; Game.s.rings = [_mk(4, 901), _mk(2, 902)]; Game.s.equip = []; Game.s.passed = [2]; m._want("altar"); await wait(0.8); await snap("ho_altar"); check("45 LV may go through the lightning", m.book.items().size() == 1); m.back(); await wait(0.4)
+func _mut() -> void: ## the same fish by day and changed three ways, and 美人魚 out of the water
+	await _rich(1); var m: Variant = main(); Game.s.clock = 22.0
+	for q: Array in [["bream", 1], ["mackerel", 2], ["grouper", 3], ["seadevil", 3]]: m._landed(Game.add_fish(q[0], 1.2, 50.0, q[1])); await wait(1.3); await snap("mu_%s" % q[0]); m.back(); await wait(0.8)
+	var f := Game.add_fish("mermaid", 1.2, 190.0); var full := Db.fish_price(f); m._landed(f); await wait(1.0); await snap("mu_mer0"); await wait(4.5); await snap("mu_mer1"); check("she loses worth while waiting", Db.fish_price(f) < full * 0.85); m.catching._b2(); await wait(2.6); await snap("mu_merpeel"); var k: float = f.k; await wait(1.0); check("calm once she is dealt with", f.k == k); m.back(); await wait(0.8)
+	Game.add_fish("shrimp", 1.0, 20.0, 1); m._want("bag"); await wait(0.9); await snap("mu_bag"); m.back(); await wait(0.4); m._want("shop"); await wait(0.6); m.book.go(5); await wait(0.7); await snap("mu_shop"); m.back()
+func _tide_perf() -> void: ## frame cost of the new places at the tablet's middle tier
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0; var root := get_tree().root; RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true); await _rich(1); var p: Player = main().player; Quality.set_tier(1); root.scaling_3d_scale = sqrt(Quality.TARGET_PX[1] / float(root.size.x * root.size.y)); Game.s.clock = 12.0
+	p.position = Vector3(0.5, 1.3, 40.0); p.yaw = 0.0; await _ms("shore"); p.position = World.DOOR + Vector3(6, 0.6, 2.4); p.yaw = 1.2; await wait(0.4); await _ms("empty plot"); Game.s.house = 5; Game.changed.emit(); await wait(1.2); await _ms("house 5"); Game.s.clock = 22.0; await wait(1.0); await _ms("house 5 at night"); Game.s.clock = 12.0
+	await _at(0, 900, 9); await wait(1.0); await _ms("layer 2 sea"); await _at(0, 2060, 9); await wait(4.0); await _ms("layer 3 sea"); for q: Array in [[1480, 960.0, "layer 2 dive"], [2230, 1700.0, "layer 3 dive"]]: await _at(0, q[0], 9); var dv := await _down(9, q[1]); await wait(0.8); await _ms(q[2]); dv.surface(); await wait(1.3)
 func _nfish() -> void: ## fishing, sailing and diving at night
 	await _rich(1); var m: Variant = main(); var h: Hud = m.hud; var p: Player = m.player; Game.s.clock = 22.0; await _at(-60, 190, 2); await wait(3.5); await snap("nf_boat"); await tap(h.b_fish.center()); check("bite at night", await _until(p, "bite")); await snap("nf_bite"); await tap(h.b_fish.center()); await wait(0.8); await snap("nf_fight"); p.fishing._reset()
 	await _at(40, 760, 9); await wait(3.0); await snap("nf_far"); Game.s.clock = 5.97; var d0: int = Game.s.day; await wait(4.0); check("dawn arrives while playing", Game.s.day == d0 + 1); await snap("nf_dawn")

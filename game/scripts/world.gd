@@ -18,6 +18,8 @@ const STALL := Vector3(-10.0, 1.75, 25.5)
 const CAMP := Vector3(9.5, 1.85, 22.5)
 const LIGHT := Vector3(19.0, 9.6, -17.0)
 const ALTAR := Vector3(9.6, 13.2, -16.6) ## 渡劫臺, the highest ground of the island
+const HOUSE := Vector3(-14.5, 2.75, 10.5) ## the plot west of the clearing, its door faces the clearing
+const DOOR := Vector3(-10.9, 2.75, 11.9)
 const STEPS: Array[Vector2] = [Vector2(17, -20), Vector2(15.2, -21.9), Vector2(12.4, -22.7), Vector2(9.9, -21.9), Vector2(9.6, -19.6)] ## same as art_src/scripts/terrain.py
 signal layer_changed(i: int)
 const DOCK_Z := 31.5 ## shore end; the pier runs 16 m out along +Z
@@ -37,12 +39,14 @@ var flies: CPUParticles3D
 var vortex: MeshInstance3D
 var _bk := Vector3(-9, 0, 0); var _bn := 0
 var gloom := 0.0 ## the weather turns as the boat leaves the near sea
+var tide := 0.0 ## 溺流黑潮: black water, close fog
+var house: Node3D; var house_lamp: OmniLight3D; var _built := -1
 var _g_shown := 0.0
 var under := false
 var _hid: Array[Node3D] = []
 var ground_mi: Array[MeshInstance3D] = []
 func _ready() -> void:
-	Sea.load_heights(); _sky(Game.s.clock); _light(); _terrain(); _ocean(); _props(); _plants(); _life(); _altar(); _lamps(); Quality.changed.connect(_on_quality); _on_quality()
+	Sea.load_heights(); _sky(Game.s.clock); _light(); _terrain(); _ocean(); _props(); _plants(); _life(); _altar(); _lamps(); _house(); Game.changed.connect(_house); Quality.changed.connect(_on_quality); _on_quality()
 
 ## Diving hides the whole surface world; the water scene brings its own light, floor and camera environment.
 func submerge(on: bool, keep: Array) -> void:
@@ -54,15 +58,17 @@ func submerge(on: bool, keep: Array) -> void:
 		for c in _hid: if is_instance_valid(c): c.visible = true
 		_hid.clear()
 func _weather(p: Vector3, dt: float) -> void:
-	var r := Vector2(p.x, p.z).length(); var l := 1 if r > Sea.LIMIT else 0
-	if l != layer: layer = l; layer_changed.emit(l)
+	var r := Vector2(p.x, p.z).length(); var l := 2 if r > Sea.SHELF else (1 if r > Sea.LIMIT else 0)
+	if l != layer: layer = l; layer_changed.emit(l); if Sfx.track() in ["calm", "tide"]: Sfx.music(mood())
+	tide = lerpf(tide, smoothstep(Sea.SHELF - 60.0, Sea.SHELF + 170.0, r), 1.0 - exp(-dt * 0.9))
 	gloom = lerpf(gloom, smoothstep(Sea.LIMIT - 40.0, 1000.0, r), 1.0 - exp(-dt * 0.8)); var g := maxf(gloom, storm); flash = maxf(0.0, flash - dt * 3.2)
-	env.fog_light_color = Color(0.70, 0.85, 0.92).lerp(Color(0.33, 0.43, 0.49), g).lerp(Color(0.62, 0.42, 0.40), dusk * 0.75).lerp(Color(0.022, 0.042, 0.078), night); env.fog_density = lerpf(0.0011, 0.0042, gloom)
-	var hs := sin(PI * _day_t(Game.s.clock)); sun.light_energy = lerpf(1.55 * smoothstep(0.0, 0.24, hs) if not moonlit else 0.42 * smoothstep(0.0, 0.22, -hs), 0.30 if moonlit else 0.55 * smoothstep(0.0, 0.24, hs), g) + flash * 2.2; sun.light_color = Color(0.60, 0.74, 1.0) if moonlit or flash > 0.02 else Color(1.0, 0.52, 0.24).lerp(Color(1.0, 0.93, 0.80), smoothstep(0.02, 0.50, hs))
-	ocean_mat.set_shader_parameter("gloom", g); RenderingServer.global_shader_parameter_set("sea_gloom", g if g > 0.004 else 0.0)
+	env.fog_light_color = Color(0.70, 0.85, 0.92).lerp(Color(0.33, 0.43, 0.49), g).lerp(Color(0.62, 0.42, 0.40), dusk * 0.75).lerp(Color(0.115, 0.105, 0.125), tide * 0.86).lerp(Color(0.022, 0.042, 0.078).lerp(Color(0.040, 0.026, 0.042), tide), night); env.fog_density = lerpf(0.0011, 0.0042, gloom) + 0.0036 * tide
+	var hs := sin(PI * _day_t(Game.s.clock)); sun.light_energy = lerpf(1.55 * smoothstep(0.0, 0.24, hs) if not moonlit else 0.42 * smoothstep(0.0, 0.22, -hs), 0.30 if moonlit else 0.55 * smoothstep(0.0, 0.24, hs), g) * (1.0 - 0.50 * tide) + flash * 2.2; sun.light_color = Color(0.60, 0.74, 1.0) if moonlit or flash > 0.02 else Color(1.0, 0.52, 0.24).lerp(Color(1.0, 0.93, 0.80), smoothstep(0.02, 0.50, hs))
+	ocean_mat.set_shader_parameter("tide", tide); RenderingServer.global_shader_parameter_set("sea_tide", tide if tide > 0.004 else 0.0); ocean_mat.set_shader_parameter("gloom", g); RenderingServer.global_shader_parameter_set("sea_gloom", g if g > 0.004 else 0.0)
 	# the sky light is re-baked only now and then; in between its strength follows the real brightness
 	var br := _level(night, dusk, g); var lb := _level(_bk.x, _bk.y, _bk.z); if br / lb > 1.16 or br / lb < 0.86 or (g < 0.03 and _bk.z > 0.0) or absf(dusk - _bk.y) > 0.34: _bk = Vector3(night, dusk, g if g > 0.03 else 0.0); lb = br; _bn += 1; sky_mat.set_shader_parameter("bake", float(_bn % 2) + 1.0)
-	env.ambient_light_energy = br / lb * lerpf(1.0, 2.6, night) + flash * 0.8
+	env.ambient_light_energy = br / lb * lerpf(1.0, 2.6, night) * (1.0 - 0.30 * tide * (1.0 - night)) + flash * 0.8
+func mood() -> String: return "tide" if layer == 2 else "calm"
 static func _day_t(h: float) -> float: return (h - Game.DAWN) / (Game.DUSK - Game.DAWN) ## 0 sunrise, 1 sunset
 static func _level(n: float, d: float, g: float) -> float: return lerpf(1.0, 0.075, n) * (1.0 - 0.30 * d) * (1.0 - 0.45 * g)
 static func _arc(az: float, el: float) -> Vector3: var a := deg_to_rad(az); var e := deg_to_rad(el); return Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e))
@@ -145,7 +151,7 @@ func _plants() -> void:
 	leaf_mats = [Mats.lib.grass]; ctl_img = (load("res://assets/textures/terrain_ctl.png") as Texture2D).get_image()
 	if ctl_img.is_compressed(): ctl_img.decompress()
 	var rng := RandomNumberGenerator.new(); rng.seed = 5
-	for q: Array in [[-15.5, 30.5, 1, .4], [-17.5, 24, 2, 2.], [-4.9, 30.2, 2, 3.4], [6.2, 28.8, 1, 5.6], [13.8, 27.5, 2, .2], [15.6, 21.2, 1, 1.2], [21, 24.5, 1, 4.], [27, 16, 2, 3.], [32, 7, 1, 5.1], [-24, 21, 1, 2.2], [-29, 12, 2, 1.], [-34, 3, 1, .7], [-31, -9, 2, 4.4], [-22, -20, 1, 2.9], [-9, -31, 2, 5.5], [-12, 8, 1, 3.9], [-20, 10, 2, .1], [11, 9, 2, 2.6], [7, -25, 1, 1.7], [31, -8, 2, 2.4]]:
+	for q: Array in [[-15.5, 30.5, 1, .4], [-17.5, 24, 2, 2.], [-4.9, 30.2, 2, 3.4], [6.2, 28.8, 1, 5.6], [13.8, 27.5, 2, .2], [15.6, 21.2, 1, 1.2], [21, 24.5, 1, 4.], [27, 16, 2, 3.], [32, 7, 1, 5.1], [-24, 21, 1, 2.2], [-29, 12, 2, 1.], [-34, 3, 1, .7], [-31, -9, 2, 4.4], [-22, -20, 1, 2.9], [-9, -31, 2, 5.5], [-21.5, 4.5, 1, 3.9], [-20, 10, 2, .1], [11, 9, 2, 2.6], [7, -25, 1, 1.7], [31, -8, 2, 2.4]]:
 		var y := Sea.ground(q[0], q[1]); var s := rng.randf_range(0.92, 1.18); _put("palm%d" % q[2], Vector3(q[0], y - 0.05, q[1]), q[3], s); _cyl(self, 0.2, 2.6, Vector3(q[0], y + 1.2, q[1]))
 	var pl: Node3D = (load("res://assets/models/plants.glb") as PackedScene).instantiate(); var mesh := {}
 	for mi in Mats.find_meshes(pl): mesh[String(mi.name)] = mi.mesh
@@ -153,7 +159,7 @@ func _plants() -> void:
 	for i in 26000:
 		var p := Vector2(rng.randf_range(-44, 44), rng.randf_range(-44, 44)); var y := Sea.ground(p.x, p.y); if y < 1.55: continue
 		var c := ctl_img.get_pixel(int((p.x / 240.0 + 0.5) * 960), int((p.y / 240.0 + 0.5) * 960)); var nx := c.r * 2 - 1; var nz := c.g * 2 - 1
-		if c.a > 0.28 or nx * nx + nz * nz > 0.16 or p.distance_to(Vector2(LIGHT.x, LIGHT.z)) < 2.4 or p.distance_to(Vector2(ALTAR.x, ALTAR.z)) < 3.2: continue
+		if c.a > 0.28 or nx * nx + nz * nz > 0.16 or p.distance_to(Vector2(LIGHT.x, LIGHT.z)) < 2.4 or p.distance_to(Vector2(ALTAR.x, ALTAR.z)) < 3.2 or p.distance_to(Vector2(HOUSE.x, HOUSE.z)) < 4.9 or p.distance_to(Vector2(DOOR.x, DOOR.z)) < 1.7: continue
 		var d := sin(p.x * 0.31 + 1.0) * cos(p.y * 0.27) + sin(p.x * 0.11 - p.y * 0.17); if rng.randf() > 0.42 + d * 0.32: continue
 		var kind := "Grass"; var r := rng.randf(); if r > 0.985: kind = "Bush"
 		elif r > 0.95: kind = "Flower"
@@ -185,20 +191,38 @@ func _altar() -> void: ## 渡劫臺 with its winding steps
 static func path(u: float) -> Vector2: ## the same Catmull-Rom curve the terrain was cut along
 	var n := STEPS.size() - 1; var f := clampf(u, 0.0, 0.9999) * n; var i := int(f); var t := f - i; var a := STEPS[maxi(i - 1, 0)]; var b := STEPS[i]; var c := STEPS[i + 1]; var d := STEPS[mini(i + 2, n)]; return 0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t)
 func _lamps() -> void: ## lamps that wake up at dusk, the turning light of the lighthouse and fireflies
-	for q: Array in [[STALL + Vector3(0.6, 2.05, -1.2), Color(1.0, 0.72, 0.38), 1.9, 8.5], [Vector3(-1.02, 2.95, 47.4), Color(1.0, 0.74, 0.42), 1.7, 9.0], [ALTAR + Vector3(0, 1.5, 0), Color(0.45, 0.90, 1.0), 1.1, 7.0], [Vector3(14.0, 11.6, -22.0), Color(0.55, 0.92, 1.0), 0.9, 7.0]]:
+	for q: Array in [[STALL + Vector3(0.6, 2.05, -1.2), Color(1.0, 0.72, 0.38), 1.9, 8.5], [Vector3(-1.02, 2.95, 47.4), Color(1.0, 0.74, 0.42), 1.7, 9.0], [ALTAR + Vector3(0, 1.5, 0), Color(0.45, 0.90, 1.0), 1.1, 7.0], [Vector3(14.0, 11.6, -22.0), Color(0.55, 0.92, 1.0), 0.9, 7.0], [DOOR + Vector3(0.5, 2.1, 0.2), Color(1.0, 0.74, 0.42), 1.8, 8.6]]:
 		var o := OmniLight3D.new(); o.position = q[0]; o.light_color = q[1]; o.set_meta("e", q[2]); o.omni_range = q[3]; o.light_specular = 0.4; o.visible = false; if q[3] < 9.0: o.light_cull_mask = 1
 		add_child(o); lights.append(o)
+	house_lamp = lights[-1]
 	fire_light.light_cull_mask = 1; beam = Node3D.new(); beam.position = LIGHT + Vector3(0, 8.95, 0); beam.visible = false; add_child(beam)
 	for k in 2: var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.35; cm.bottom_radius = 6.5; cm.height = 95.0; cm.cap_top = false; cm.cap_bottom = false; cm.radial_segments = 24; cm.rings = 1; c.mesh = cm; c.position = Vector3(0, 0, 47.5 * (1.0 if k == 0 else -1.0)); c.rotation.x = -PI * 0.5 if k == 0 else PI * 0.5; c.material_override = Mats.make("beam", {noise_t = Mats.noise, k = 0.12}); c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beam.add_child(c)
 	flies = Fx.parts("dot", 34, 5.0, 0.045, [Color(0.75, 1.0, 0.35, 0), Color(0.80, 1.0, 0.40, 0.95), Color(0.75, 1.0, 0.35, 0.15), Color(0.80, 1.0, 0.40, 0.9), Color(0.75, 1.0, 0.35, 0)], {box = Vector3(11, 0.9, 11), v0 = 0.08, v1 = 0.35, spread = 180.0, s0 = 0.5}); flies.emitting = false; add_child(flies)
 func _night_props(cam: Vector3) -> void:
 	var on := smoothstep(0.15, 0.6, night); for o in lights: var d := o.global_position.distance_to(cam); o.visible = on > 0.0 and d < 55.0; o.light_energy = o.get_meta("e") * on * smoothstep(55.0, 40.0, d)
+	if Game.s.house < 1: house_lamp.visible = false
+	Mats.lib.window.set_shader_parameter("emit", lerpf(0.22, 2.1, on))
 	beam.visible = on > 0.2 and storm < 0.5; beam.rotation.y = Sea.time * 0.42; for c: MeshInstance3D in beam.get_children(): c.material_override.set_shader_parameter("k", 0.11 * on * on)
 	fire_light.omni_range = lerpf(4.5, 9.0, on); rune.set_shader_parameter("emit", lerpf(0.45, 1.5, on) + storm * 1.6 + flash * 2.0)
 	var isle := Vector2(cam.x, cam.z).length() < 42.0; flies.emitting = on > 0.6 and isle; if isle: flies.position = Vector3(cam.x, maxf(Sea.ground(cam.x, cam.z), 0.5) + 1.0, cam.z)
 	for g in gulls: g.visible = night < 0.5 and storm < 0.3
 	if on > 0.0: Sfx.loop("amb_night", on * 0.55 * smoothstep(75.0, 30.0, Vector2(cam.x, cam.z).length()))
 
+## 房子: a sign on an empty plot, then one of five houses
+const SOLID := [[], [[3.4, 2.4, 2.8, 0, 0]], [[4.3, 2.6, 3.3, 0, 0]], [[4.8, 3.0, 3.8, 0, 0]], [[5.0, 3.0, 4.0, 0, 0], [2.4, 4.0, 2.4, 2.95, 0.35]], [[5.2, 3.0, 4.1, 0, 0], [2.8, 4.0, 2.8, 3.15, 0.3]]]
+const POSTS := [[], [], [-1.9, -0.75, 0.75, 1.9], [], [-2.0, -0.85, 0.85, 2.0], [-2.05, -0.9, 0.9, 2.05]]
+func _house() -> void:
+	var h: int = Game.s.house; if h == _built: return
+	var first := _built < 0; _built = h; if house: house.queue_free()
+	var dir := DOOR - HOUSE; house = Mats.model("house%d" % h); house.position = HOUSE; house.rotation.y = atan2(-dir.x, -dir.z); add_child(house)
+	for b: Array in SOLID[h]: _box(house, Vector3(b[0], b[1], b[2]), Vector3(b[3], b[1] * 0.5, b[4]))
+	if h == 0: _box(house, Vector3(1.2, 1.6, 0.2), Vector3(0, 0.8, -2.15)); _box(house, Vector3(1.0, 0.4, 2.0), Vector3(-1.0, 0.2, 0.5))
+	for x: float in POSTS[h]: _cyl(house, 0.12, 2.2, Vector3(x, 1.1, -([0, 0, 1.6, 0, 1.9, 1.95][h] + 1.3)))
+	if h in [2, 4, 5]: _box(house, Vector3(4.4, 0.16, 1.5), Vector3(0, 0.10, -([0, 0, 1.6, 0, 1.9, 1.95][h] + 0.75)))
+	if not first and h > 0: raise_dust()
+func raise_dust() -> void:
+	for k in 7: var a := TAU * k / 7.0; var c := Fx.parts("dot", 14, 1.8, 1.5, [Color(0.86, 0.80, 0.68, 0.0), Color(0.86, 0.80, 0.68, 0.55), Color(0.86, 0.80, 0.68, 0.0)], {add = false, sphere = 0.7, v0 = 0.5, v1 = 1.8, spread = 70.0, curve = [0.5, 1.2, 1.8], once = true, expl = 0.7}); add_child(c); c.position = HOUSE + Vector3(cos(a) * 2.6, 0.5, sin(a) * 2.6); c.emitting = true; get_tree().create_timer(2.6).timeout.connect(c.queue_free)
+	house.scale = Vector3(1.0, 0.05, 1.0); house.create_tween().tween_property(house, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 func _life() -> void:
 	for i in 7:
 		var g := Mats.model("gull"); g.scale = Vector3.ONE * 1.5; add_child(g); gulls.append(g); g.set_meta("r", 14.0 + i * 5.0); g.set_meta("a", i * 1.7); g.set_meta("h", 13.0 + (i * 37 % 11)); g.set_meta("c", Vector3([10, -20, 30, 0, 0, -30, 20][i], 0, [40, 30, -10, 55, 70, 0, 30][i]))

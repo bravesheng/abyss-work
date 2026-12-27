@@ -88,7 +88,7 @@ def rods():
         b.tube([(.036*math.cos(a), .33+.03*math.sin(a*1.0), -.092+.044*math.sin(a)) for a in np.linspace(0, math.pi, 12)], .0024, me, 'metal', seg=5)
         b.tube([(-.03, .275, -.092), (-.062, .275, -.092), (-.066, .31, -.092)], .0045, me, 'metal', seg=7); b.ball(.0125, (-.080, .312, -.092), (1.3, 1, 1), wr, sub=2)
         finish(f'rod{i+1}', b, floor=None, dist=.1, ang=50)
-# ---- boats 4-10 (設計稿/20261213-3.jpeg: 船新增 7 個等級) : same hull generator, taller and richer superstructures
+# ---- boats 4-10 (設計稿/深淵作業設計稿 2.jpeg: 船新增 7 個等級) : same hull generator, taller and richer superstructures
 def deck(b, P, L, z, c, n, t1=.9, mat='wood'):
     for t in np.linspace(.03, t1, n): w = abs(P(t, .80).x)*2-.10; b.box((w, L*(t1-.03)/(n-1)*.985, .035), (0, (t-.5)*L, z), color=c, bevel=.007, mat=mat)
 def house(b, w, l, h, x, y, z, col, roof, nf=3, ns=2, wz=.58, wh=.40, over=.13, rake=0, glass='#7fc6d6', trim='#14323f'):

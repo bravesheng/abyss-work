@@ -32,8 +32,8 @@ func clear() -> void:
 	if item: item.queue_free(); item = null
 	if ring: ring.queue_free(); ring = null
 	mark.visible = false; hold = false; _t = 0.0; yaw = 0.0; _pitch = 0.0; _v = 0.0
-func fish(sp: String, g := 0, sil := false, cooked := false) -> void:
-	clear(); sway = true; item = Fishing.fish_model(sp); pivot.add_child(item); var m: ShaderMaterial = item.get_meta("mat"); m.set_shader_parameter("wag_speed", 4.5); m.set_shader_parameter("silhouette", 1.0 if sil else 0.0); m.set_shader_parameter("cooked", 0.85 if cooked else 0.0); if sil: m.set_shader_parameter("rim_k", 0.5)
+func fish(sp: String, g := 0, sil := false, cooked := false, mut := 0) -> void:
+	clear(); sway = true; item = Fishing.fish_model(sp, mut); pivot.add_child(item); var m: ShaderMaterial = item.get_meta("mat"); m.set_shader_parameter("wag_speed", 4.5); m.set_shader_parameter("silhouette", 1.0 if sil else 0.0); m.set_shader_parameter("cooked", 0.85 if cooked else 0.0); if sil: m.set_shader_parameter("rim_k", 0.5)
 	for c: Array in [["top", Color(0.10, 0.44, 0.56), Color(0.62, 0.30, 0.12)], ["mid", Color(0.03, 0.20, 0.30), Color(0.22, 0.09, 0.045)], ["bot", Color(0.004, 0.02, 0.045), Color(0.05, 0.02, 0.012)]]: bg.set_shader_parameter(c[0], c[2] if cooked else c[1])
 	bg.set_shader_parameter("rays", 0.0 if cooked else 0.45); snow.visible = not cooked
 	item.scale = Vector3.ONE * (1.32 if sp != "crab" else 1.05); yaw = -0.25
@@ -53,6 +53,9 @@ func model(n: String) -> void:
 	elif n.begins_with("boat"): _pitch = 0.32
 	elif n.begins_with("sub"): _pitch = 0.18; yaw = PI + 0.75; item.scale *= 1.08
 	elif n.begins_with("fruit"): _pitch = 0.16; item.scale *= 0.86; yaw = PI - 0.35 if n == "fruit13" else 0.35; sway = n == "fruit13"
+	elif n.begins_with("house"): _pitch = 0.20; yaw = PI + 0.55; sway = true; item.scale *= 1.05
+	elif n.begins_with("chest"): _pitch = 0.34; yaw = PI + 0.42; sway = true; item.scale *= 0.92
+	elif n.begins_with("junk") or n.begins_with("mat_"): _pitch = 0.42; item.scale *= 0.86 if n != "junk_bottle" else 0.72
 	elif n == "mask": yaw = PI + 0.4; item.scale *= 0.75
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT: yaw += e.relative.x * 0.009; _v = e.relative.x * 0.009 * 40.0; _pitch = clampf(_pitch + e.relative.y * 0.006, -0.9, 0.9); idle = 0.0; accept_event()

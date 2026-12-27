@@ -24,7 +24,7 @@ st = 2.6; b = hill/st; fr = b-np.floor(b); hill = (np.floor(b)+ss(.32, .92, fr))
 reef = np.exp(-(np.hypot((X-52)/16, (Z-2)/11))**2); h += reef*(1.6+1.9*np.maximum(fbm(5, 8, 4), -.3))*ss(-26, -3, d)*(1-ss(-3, 1, d))
 def flat(x, z, y, r0, r1):
     global h; w = 1-ss(r0, r1, np.hypot(X-x, Z-z)); h = h*(1-w)+y*w
-P = dict(stall=(-10., 25.5, 1.75, 4.2, 8.5), camp=(9.5, 22.5, 1.85, 3, 7), spawn=(0., 16., 2.0, 3, 9), light=(19., -17., 9.6, 3.6, 7.5))
+P = dict(stall=(-10., 25.5, 1.75, 4.2, 8.5), camp=(9.5, 22.5, 1.85, 3, 7), spawn=(0., 16., 2.0, 3, 9), light=(19., -17., 9.6, 3.6, 7.5), house=(-14.5, 10.5, 2.75, 4.9, 8.6))
 for k in P: flat(*P[k])
 # trail from spawn to the lighthouse
 wp = np.array([(0, 22), (1, 12), (4, 2), (3, -8), (-1, -17), (4, -26), (13, -26), (17, -20)], float); path = np.full((N, N), 99.); hp = None

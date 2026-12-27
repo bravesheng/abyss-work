@@ -1,4 +1,4 @@
-"""Ten submarines, harpoons and sea-bed scenery for the diving update (設計稿/20261213-3.jpeg). y = forward."""
+"""Ten submarines, harpoons and sea-bed scenery for the diving update (設計稿/深淵作業設計稿 2.jpeg). y = forward."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 Y = (-90, 0, 0)  # lathe axis z -> +y

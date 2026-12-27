@@ -1,5 +1,5 @@
 class_name Trial extends Node3D
-## 提前渡劫 (設計稿 202612261055): eat a 渡劫果, then stand through the lightning on the altar to force on a ring whose level is still out of reach.
+## 提前渡劫 (設計稿 4): eat a 渡劫果, then stand through the lightning on the altar to force on a ring whose level is still out of reach.
 ## Every bolt shows a ring closing in on the body; a tap as it lands wards most of it off. The fruit decides how much the rest hurts.
 signal over(win: bool)
 var p: Player; var world: World

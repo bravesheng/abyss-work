@@ -1,7 +1,7 @@
 shader_type sky;
 global uniform vec3 sky_sun; global uniform vec3 sky_moon; global uniform float sea_night; global uniform float sea_dusk; global uniform float sea_time; uniform sampler2D clouds : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 zenith : source_color = vec3(0.10, 0.33, 0.70); uniform vec3 mid : source_color = vec3(0.30, 0.62, 0.88); uniform vec3 horizon : source_color = vec3(0.78, 0.90, 0.95); uniform vec3 below : source_color = vec3(0.10, 0.35, 0.44);
-uniform vec3 bounce : source_color = vec3(0.80, 0.74, 0.60); uniform float cloud_rot = 0.0; global uniform float sea_gloom; uniform float bake = 0.0; // touching "bake" refreshes the sky light; the visible sky follows sea_gloom by itself
+uniform vec3 bounce : source_color = vec3(0.80, 0.74, 0.60); uniform float cloud_rot = 0.0; global uniform float sea_gloom; global uniform float sea_tide; uniform float bake = 0.0; // touching "bake" refreshes the sky light; the visible sky follows sea_gloom by itself
 float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 vec3 stars(vec3 d) { // one star per cell of a grid laid over the sky, denser along a faint band
 	vec3 q = d * 86.0; vec3 id = floor(q); float r = h3(id); float band = exp(-pow(dot(d, normalize(vec3(0.55, 0.42, -0.72))) * 3.2, 2.0)); float keep = step(0.965 - 0.045 * band, r);
@@ -22,5 +22,6 @@ void sky() {
 	if (!AT_CUBEMAP_PASS && sea_night > 0.02 && y > 0.0) { vec3 mu = normalize(cross(vec3(0.0, 1.0, 0.0), sky_moon)); vec2 mp = vec2(dot(d, mu), dot(d, cross(normalize(sky_moon), mu))) / 0.034; float disc = smoothstep(0.99942, 0.99950, mo); float mare = smoothstep(0.45, 0.72, 0.5 + 0.5 * sin(mp.x * 3.1 + 1.0) * cos(mp.y * 2.7 - 0.6) + 0.16 * sin(mp.x * 8.0 + mp.y * 6.0)); c = mix(c, vec3(1.45, 1.42, 1.28) * mix(1.0, 0.62, mare), disc * sea_night); }
 	if (AT_CUBEMAP_PASS) c = mix(c, bounce * mix(1.0, 0.045, sea_night) * mix(vec3(1.0), vec3(0.80, 0.52, 0.42), sea_dusk), smoothstep(0.05, 0.7, down));
 	float gl = dot(c, vec3(0.30, 0.45, 0.25)); c = mix(c, vec3(gl) * vec3(0.52, 0.62, 0.68) * mix(1.0, 0.72, y), (sea_gloom + bake * 0.000001) * 0.92);
+	if (!AT_CUBEMAP_PASS) c = mix(c, c * vec3(0.40, 0.35, 0.39) + vec3(0.012, 0.0, 0.002) * (1.0 - sea_night), sea_tide * mix(1.0, 0.72, smoothstep(0.0, 0.5, y))); // 溺流黑潮: a lid of dark cloud down to the horizon
 	COLOR = c;
 }

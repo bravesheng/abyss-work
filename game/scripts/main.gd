@@ -20,7 +20,7 @@ func _ready() -> void:
 	var tl := CanvasLayer.new(); tl.layer = 9; add_child(tl); toasts = VBoxContainer.new(); toasts.alignment = BoxContainer.ALIGNMENT_BEGIN; toasts.add_theme_constant_override("separation", 10); toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE; toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); toasts.offset_top = 132; tl.add_child(toasts)
 	Game.dawn.connect(func() -> void: if Game.active and trial == null: _toast("天亮了，商人換了一批新的渡劫果", "info"))
 	Game.leveled.connect(func(n: int) -> void: if Game.active: Sfx.play("levelup"); _toast("升到 LV %d：力氣 +%d%%，耐壓 +%d 公尺" % [n, int(Db.LV_PULL), int(Db.LV_DEPTH)], "good"))
-	Game.toast.connect(_toast); get_tree().paused = false
+	Game.fainted.connect(_faint); Game.toast.connect(_toast); get_tree().paused = false
 	if not Dev.args.has("shot"): show_title()
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST: back()
@@ -72,6 +72,7 @@ func _want(id: String) -> void:
 		"shop": open(Books.Shop.new())
 		"cook": open(Books.Cook.new())
 		"altar": var b := Books.Altar.new(); b.begin.connect(_trial); open(b)
+		"house": var b := Books.House.new(); b.built.connect(_built); b.rest.connect(_rest); open(b)
 		"home": _home()
 		"dive": _dive(-1)
 		"sub": _dive(Game.s.sub)
@@ -79,8 +80,17 @@ func _home() -> void:
 	if not player.away(): return
 	busy = true; hud.locked = true; await _fade(1.0, 0.3); player.home(); for i in 4: await get_tree().process_frame
 	hud.locked = false; busy = false; Quality.settle(); Sfx.play("wood"); Game.toast.emit("回到小島了", "good"); await _fade(0.0, 0.45)
+func _built() -> void: ## the page closes first, so the house can be seen going up
+	busy = true; var b := book; b.close(); await b.closed; var d := World.HOUSE - player.global_position; player.yaw = atan2(-d.x, -d.z); player.pitch = -0.05; await get_tree().create_timer(0.35).timeout; busy = false; if world == null: return
+	Sfx.play("build"); Game.build(); hud.banner("%s蓋好了" % Db.HOUSES[Game.s.house - 1].name, "愛心上限 %d 個" % Game.max_hp() if Game.s.house > 1 else "在這裡睡覺可以補滿愛心"); if Game.settings.vibrate: Input.vibrate_handheld(150)
+func _rest() -> void:
+	busy = true; var b := book; b.close(); await b.closed; hud.locked = true; Sfx.play("sleep"); load_l.text = "睡覺中……"; await _fade(1.0, 0.6); Game.rest(); for i in 30: await get_tree().process_frame
+	load_l.text = ""; hud.locked = false; busy = false; Quality.settle(); Game.toast.emit("睡飽了，愛心補滿了。現在是%s" % Game.clock_text(), "good"); await _fade(0.0, 0.7)
+func _faint() -> void: ## the last heart is gone
+	busy = true; hud.locked = true; Sfx.play("lost"); load_l.text = "你昏過去了……"; await _fade(1.0, 0.5); await get_tree().create_timer(1.1).timeout; Game.faint(); player.wake(); for i in 6: await get_tree().process_frame
+	load_l.text = ""; hud.locked = false; busy = false; Quality.settle(); Sfx.music("calm"); Game.toast.emit("醒來時已經躺在%s，那條魚跑掉了" % ("家門口" if Game.s.house > 0 else "營火旁邊"), "bad"); await _fade(0.0, 0.8)
 func _trial(id: int, k: int) -> void:
-	var r := Game.ring(id); if busy or r.is_empty() or Game.can_wear(r) or not Game.trial_eat(k): return
+	var r := Game.ring(id); if busy or not Game.trial_ok(r) or not Game.trial_eat(k): return
 	busy = true; if book: var b := book; b.close(); await b.closed
 	hud.locked = true; Game.hold = true; await _fade(1.0, 0.3); hud.visible = false; Quality.busy = true; trial = Trial.new(); world.add_child(trial); trial.setup(player, r, k); trial.over.connect(_trial_end); for i in 6: await get_tree().process_frame
 	await _fade(0.0, 0.5)

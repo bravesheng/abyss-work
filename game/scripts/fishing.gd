@@ -14,7 +14,9 @@ var me: float: ## my share of the tug bar
 var surge: float:
 	get: return tug.surge if tug else 0.0
 var hand := 1.0 ## which rail of a large boat the angler stands at
-var sp := ""
+var sp := "" ## a species, or "junk:tire", "chest:2"
+var mut := 0 ## 夜晚變異
+var lure: Lure
 var cm := 0.0
 var q := 1.0
 var rod: Node3D
@@ -31,18 +33,20 @@ const MIN_DEPTH := 6.0
 func setup(pl: Player) -> void:
 	p = pl; bob = Mats.model("bobber"); bob.top_level = true; bob.scale = Vector3.ONE * 1.5; bob.visible = false; add_child(bob); line = MeshInstance3D.new(); line.mesh = ImmediateMesh.new(); line.top_level = true; line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(line)
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(0.95, 0.98, 1.0, 0.75); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; line.material_override = m; _shoals()
-static func fish_model(s: String) -> Node3D:
-	var n: Node3D = (load("res://assets/models/fish_%s.glb" % s) as PackedScene).instantiate(); var m := fish_material(s)
+static func fish_model(s: String, mu := 0) -> Node3D:
+	var n: Node3D = (load("res://assets/models/fish_%s.glb" % s) as PackedScene).instantiate(); var m := fish_material(s, mu)
 	for mi in Mats.find_meshes(n): mi.material_override = m
 	n.set_meta("mat", m); return n
-static func fish_material(s: String) -> ShaderMaterial:
-	var fl := s in ["flounder", "crab"]; return Mats.make("fish", {tex = Mats.t("fish_" + s), tex_n = Mats.t("fish_%s_n" % s), under_pale = 1.0 if fl else 0.0, wag = {crab = 0.0, shrimp = 0.025, glass = 0.022, cuttle = 0.024, mimic = 0.020, angler = 0.035, diver = 0.030, eel = 0.085, lantern = 0.075}.get(s, 0.055), shine = {crab = 0.35, flounder = 0.35, grouper = 0.25, angler = 0.3, mimic = 0.4, diver = 0.3, eel = 0.6}.get(s, 1.0), irid = Color(Db.FISH[s].tint), glow_k = Db.FISH[s].get("glow", 0.0), pulse = 0.35 if s in ["lantern", "angler"] else 0.12, see = Db.FISH[s].get("see", 0.0)})
+static func fish_material(s: String, mu := 0) -> ShaderMaterial:
+	var fl := s in ["flounder", "crab"]; return Mats.make("fish", {tex = Mats.t("fish_" + s), tex_n = Mats.t("fish_%s_n" % s), under_pale = 1.0 if fl else 0.0, wag = {crab = 0.0, shrimp = 0.025, glass = 0.022, cuttle = 0.024, mimic = 0.020, angler = 0.035, diver = 0.030, eel = 0.085, lantern = 0.075, dragon = 0.065, isopod = 0.010, seadevil = 0.028, mermaid = 0.032, coela = 0.036, gulper = 0.060, echo = 0.042, bones = 0.028}.get(s, 0.055), shine = {crab = 0.35, flounder = 0.35, grouper = 0.25, angler = 0.3, mimic = 0.4, diver = 0.3, eel = 0.6, dragon = 0.5, isopod = 0.35, seadevil = 0.3, mermaid = 0.4, ghost = 0.55, coela = 0.4, gulper = 0.4, echo = 0.5, bones = 0.12}.get(s, 1.0), irid = Color(Db.FISH[s].tint), glow_k = Db.FISH[s].get("glow", 0.0), pulse = 0.35 if s in ["lantern", "angler", "seadevil", "bones"] else 0.12, see = Db.FISH[s].get("see", 0.0), mut = [0.0, 0.60, 0.80, 1.0][mu], mut_col = Color(Db.MUTS[mu].c)})
+func _catch(s: String) -> Node3D: ## what comes up on the hook
+	return fish_model(s, mut) if Db.FISH.has(s) else Mats.unit(Db.info(s).model)
 func _shoals() -> void: ## dark drifting shadows; diving mask makes them readable, casting near one shortens the wait
 	var rng := RandomNumberGenerator.new(); rng.seed = 77
-	for i in 66:
-		var a := rng.randf() * TAU; var r := rng.randf_range(78, 395) if i < 26 else sqrt(rng.randf_range(450.0 * 450.0, 1460.0 * 1460.0)); var c := Vector3(cos(a) * r, 0, sin(a) * r); var dep := Sea.depth(c.x, c.z); var ok := Db.FISH_ORDER.filter(func(s: String) -> bool: return s not in ["mimic", "crab"] and dep >= Db.FISH[s].d[0] and dep <= Db.FISH[s].d[1]); if ok.is_empty(): continue
+	for i in 104:
+		var a := rng.randf() * TAU; var r := rng.randf_range(78, 395) if i < 26 else sqrt(rng.randf_range(450.0 * 450.0, 1460.0 * 1460.0)) if i < 66 else sqrt(rng.randf_range(1520.0 * 1520.0, 2260.0 * 2260.0)); var c := Vector3(cos(a) * r, 0, sin(a) * r); var dep := Sea.depth(c.x, c.z); var ok := Db.FISH_ORDER.filter(func(s: String) -> bool: return s not in ["mimic", "crab", "isopod", "echo"] and dep >= Db.FISH[s].d[0] and dep <= Db.FISH[s].d[1]); if ok.is_empty(): continue
 		var s: String = ok[rng.randi() % ok.size()]; var n := Node3D.new(); n.position = c; n.top_level = true; add_child(n); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_texture = Mats.t("fish_" + s); m.albedo_color = Color(0.0, 0.05, 0.10, 0.34); m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.render_priority = 2
-		for k in (7 if s != "diver" else 1): var qd := MeshInstance3D.new(); var pm := PlaneMesh.new(); var asp := float(m.albedo_texture.get_height()) / m.albedo_texture.get_width(); pm.size = Vector2(1.0, asp) * (0.7 if s == "shrimp" else maxf(1.0, Db.FISH[s].show * (1.0 if s != "diver" else 1.6))); qd.mesh = pm; qd.material_override = m; qd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; qd.visibility_range_end = 70.0; n.add_child(qd); qd.set_meta("k", Vector2(rng.randf_range(1.2, 3.6), rng.randf() * TAU))
+		for k in (7 if s not in ["diver", "mermaid", "ghost", "coela", "gulper", "bones"] else 1): var qd := MeshInstance3D.new(); var pm := PlaneMesh.new(); var asp := float(m.albedo_texture.get_height()) / m.albedo_texture.get_width(); pm.size = Vector2(1.0, asp) * (0.7 if s == "shrimp" else maxf(1.0, Db.FISH[s].show * (1.6 if s in ["diver", "mermaid"] else 1.0))); qd.mesh = pm; qd.material_override = m; qd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; qd.visibility_range_end = 70.0; n.add_child(qd); qd.set_meta("k", Vector2(rng.randf_range(1.2, 3.6), rng.randf() * TAU))
 		shoals.append({node = n, sp = s, mat = m, c = c, ph = rng.randf() * TAU})
 func near_shoal(pos: Vector3) -> Dictionary:
 	for s in shoals: if Vector2(s.node.position.x - pos.x, s.node.position.z - pos.z).length() < 8.0: return s
@@ -69,7 +73,12 @@ func _cast() -> void:
 	var side := Vector3(-_dir.z, 0, _dir.x); _target = p.boat.position + _dir * (p.boat.half() + 5.6) - side * 1.5; if p.boat.kind >= 2: _target = p.boat.global_transform * p.stand() + _dir * (p.boat._side() + 6.0) - side * 1.0
 	_target.y = 0.0
 func _pick() -> void:
-	var dep := Sea.depth(_target.x, _target.z); var sh := near_shoal(_target); var bag: Array = []; var tot := 0.0
+	var dep := Sea.depth(_target.x, _target.z); var sh := near_shoal(_target); var bag: Array = []; var tot := 0.0; mut = Game.mut_now(); var call_ := lure != null and lure.here(_target); var luck := randf() if Game.s.caught > 0 and not call_ else 1.0
+	if luck < Db.CHEST_RATE + Db.JUNK_RATE: # something nobody misses
+		mut = 0; cm = 0.0; q = 1.0; _wait = randf_range(2.0, 4.6); sp = "chest:%d" % (Db.layer_of(dep) + 1); if luck < Db.CHEST_RATE: return
+		var tj := 0.0; for k: String in Db.JUNK: tj += Db.JUNK[k].w
+		var rj := randf() * tj; for k: String in Db.JUNK: rj -= Db.JUNK[k].w; sp = "junk:" + k; if rj <= 0.0: return
+		return
 	for s: String in Db.FISH_ORDER:
 		var f: Dictionary = Db.FISH[s]; var w: float = f.w if dep >= f.d[0] and dep <= f.d[1] else 0.0
 		if s == "crab" and _target.x > 30.0: w *= 2.2
@@ -79,23 +88,36 @@ func _pick() -> void:
 	var r := randf() * tot; sp = "mackerel"
 	for b: Array in bag: r -= b[1]; if b[1] > 0.0 and r <= 0.0: sp = b[0]; break
 	if Game.s.caught == 0: sp = "mackerel" # a gentle first catch
-	var u := pow(randf(), 1.5); var L: Array = Db.FISH[sp].len; cm = snappedf(lerpf(L[0], L[1], u), 0.1); q = snappedf(0.85 + u * 0.75, 0.01)
+	if call_: sp = "echo"
+	var u := pow(randf(), 1.5); var L: Array = Db.FISH[sp].len; cm = snappedf(lerpf(L[0], L[1], u) * (1.0 + 0.1 * mut), 0.1); q = snappedf(0.85 + u * 0.75, 0.01)
 	_wait = randf_range(2.4, 6.0) / (1.0 + Game.stat("sense") / 100.0) * (0.5 if not sh.is_empty() else 1.0); if Game.s.caught == 0: _wait = 2.4
+	if call_: _wait = 3.2
 func _begin_fight() -> void:
 	state = "fight"; t = 0.0; _fight = 0.0; p.hud.alert(false); tug = Tug.new(sp, Game.power(), Game.s.caught == 0); if sp == "cuttle": p.hud.ink()
-	Sfx.play("hook"); Sfx.music("fight"); bob.visible = false; if fish_node: fish_node.queue_free()
-	fish_node = fish_model(sp); fish_mat = fish_node.get_meta("mat"); fish_mat.set_shader_parameter("wag_speed", 17.0); fish_mat.set_shader_parameter("wag", 0.0 if sp == "crab" else 0.10); fish_node.top_level = true; add_child(fish_node); fish_node.scale = Vector3.ONE * Db.FISH[sp].show * 1.15; Fx.splash(p.world, _target, 1.2)
+	Sfx.play("hook"); Sfx.music("fight" if not tug.boss() else "boss"); if tug.boss(): Sfx.play("scream")
+	if tug.danger: Game.s.hearts = true # from now on the hearts stay on screen
+	if lure and (tug.boss() or lure.state == "trap"): lure.gone()
+	bob.visible = false; if fish_node: fish_node.queue_free()
+	fish_node = _catch(sp); if fish_node.has_meta("mat"): fish_mat = fish_node.get_meta("mat"); fish_mat.set_shader_parameter("wag_speed", 17.0); fish_mat.set_shader_parameter("wag", {crab = 0.0, isopod = 0.02, echo = 0.07, bones = 0.05, coela = 0.07}.get(sp, 0.10))
+	fish_node.top_level = true; add_child(fish_node); fish_node.scale = Vector3.ONE * Db.info(sp).show * 1.15; Fx.splash(p.world, _target, 1.2)
 func tap() -> void: ## one screen tap while fighting
 	if state != "fight": return
 	var crit := tug.tap(); p.rig.kick = 1.0; _tips += 1; Sfx.play("tap", 0.5 + me * 0.5, 0.9 + me * 0.5)
 	if crit: p.hud.pop("爆發！")
 	if Game.settings.vibrate: Input.vibrate_handheld(14)
+func dodge() -> void: ## 閃
+	if state != "fight" or not tug.danger: return
+	if tug.dodge(): p.hud.pop("閃過！"); Sfx.play("dodge"); p.rig.kick = 1.0
+	else: Sfx.play("click", 0.5)
+func _bitten() -> void:
+	Fx.splash(p.world, fish_node.global_position * Vector3(1, 0, 1), 1.8); Sfx.play("hurt"); if Game.settings.vibrate: Input.vibrate_handheld(260)
+	if Game.hurt(): fish_node.queue_free(); fish_node = null; tug = null; Sfx.music(p.world.mood()); _reset(); Game.fainted.emit()
 func _end(win: bool) -> void:
-	Sfx.music("calm"); strain = 0.0
+	Sfx.music(p.world.mood()); strain = 0.0
 	if win:
 		state = "land"; t = 0.0; _from = fish_node.global_position; Sfx.play("splash"); Fx.splash(p.world, Vector3(_from.x, 0, _from.z), 1.6)
 		if Game.settings.vibrate: Input.vibrate_handheld(90)
-	else: Game.toast.emit("%s掙脫了……再試一次" % Db.FISH[sp].name, "bad"); Sfx.play("lost"); Fx.splash(p.world, Vector3(fish_node.global_position.x, 0, fish_node.global_position.z), 1.0); fish_node.queue_free(); fish_node = null; _reset()
+	else: Game.toast.emit("%s掙脫了……再試一次" % Db.info(sp).name, "bad"); Sfx.play("lost"); Fx.splash(p.world, Vector3(fish_node.global_position.x, 0, fish_node.global_position.z), 1.0); fish_node.queue_free(); fish_node = null; _reset()
 func _reset() -> void: state = "idle"; t = 0.0; bob.visible = false; strain = 0.0; p.hud.alert(false); p._snap = false
 func tip() -> Vector3: return rod.global_transform * (Vector3(0, 0, -rod_len) + _bend) if rod else p.global_position
 func _process(dt: float) -> void:
@@ -118,18 +140,24 @@ func _process(dt: float) -> void:
 			if t > 2.6: Game.toast.emit("沒來得及按「釣」，魚餌被吃掉了", "bad"); Sfx.play("lost"); _reset()
 		"fight": lift = _do_fight(dt, side); var str01 := strain; sway = sin(t * 5.0) * 0.10 * str01; bend = Vector3(sin(t * 2.3) * 0.14, -0.55 - 0.62 * str01 + sin(t * 23.0) * 0.025, 0.12 + 0.22 * str01)
 		"land":
-			p.rig.mode = "reel"; p.rig.pull = 0.2; lift = 1.35; bend = Vector3(0, -0.35, 0); var u := clampf(t / 0.8, 0, 1); var to := p.global_position + _dir * 1.35 + Vector3(0, 1.15, 0) - side * 0.35; fish_node.global_position = _from.lerp(to, u) + Vector3(0, sin(u * PI) * 1.9, 0); fish_node.global_basis = Basis(side, Vector3.UP, side.cross(Vector3.UP)).rotated(_dir, sin(t * 14.0) * 0.3 * (1.0 - u) + 0.6).scaled(Vector3.ONE * Db.FISH[sp].show)
-			if u >= 1.0: var f := Game.add_fish(sp, q, cm); fish_node.queue_free(); fish_node = null; state = "idle"; t = 0.0; Game.save_game(); landed.emit(f)
+			p.rig.mode = "reel"; p.rig.pull = 0.2; lift = 1.35; bend = Vector3(0, -0.35, 0); var u := clampf(t / 0.8, 0, 1); var to := p.global_position + _dir * 1.35 + Vector3(0, 1.15, 0) - side * 0.35; fish_node.global_position = _from.lerp(to, u) + Vector3(0, sin(u * PI) * 1.9, 0); fish_node.global_basis = Basis(side, Vector3.UP, side.cross(Vector3.UP)).rotated(_dir, sin(t * 14.0) * 0.3 * (1.0 - u) + 0.6).scaled(Vector3.ONE * minf(Db.info(sp).show, 2.2))
+			if u >= 1.0: var f := Game.add_fish(sp, q, cm, mut) if Db.FISH.has(sp) else (Game.add_junk(sp.split(":")[1]) if sp.begins_with("junk") else Game.open_chest(int(sp.split(":")[1]))); fish_node.queue_free(); fish_node = null; state = "idle"; t = 0.0; Game.save_game(); landed.emit(f)
 	var d := (_dir * cos(lift) + Vector3.UP * sin(lift) + side * sway).normalized(); var up := Vector3.UP if absf(d.y) < 0.98 else -_dir; rod.global_transform = Transform3D(Basis.looking_at(d, up), p.rig.hand.global_position - d * 0.22); _bend = _bend.lerp(bend, 1.0 - exp(-dt * 14.0))
 	for m in rod_mats: m.set_shader_parameter("bend", _bend)
 	if state == "cast" and not bob.visible: _draw_line(tip(), tip() + Vector3(0, -0.5, 0), 0.0)
 	elif state == "fight" or state == "land": _draw_line(tip(), fish_node.global_transform * Vector3(-0.47, 0.0, 0.0) if fish_node else tip(), 0.0)
 	else: _draw_line(tip(), bob.global_position + Vector3(0, 0.16, 0), 0.5 if state != "bite" else 0.06)
 func _do_fight(dt: float, side: Vector3) -> float:
-	_fight += dt; var f: Dictionary = Db.FISH[sp]; var res := tug.step(dt)
+	_fight += dt; var f: Dictionary = Db.info(sp); var res := tug.step(dt)
+	match tug.ev:
+		"warn": Sfx.play("warn", 0.9, 0.8 if tug.boss() else 1.0)
+		"hit":
+			_bitten(); if state != "fight": return 0.9
+		"phase": Sfx.play("scream", 0.95, 1.12 - 0.08 * tug.segs); p.hud.pop("還剩 %d 個聲音！" % tug.segs); Fx.splash(p.world, fish_node.global_position * Vector3(1, 0, 1), 2.2); if Game.settings.vibrate: Input.vibrate_handheld(180)
+	var lunge := smoothstep(0.35, 0.0, tug.hit_in) if tug.hit_in > 0.0 else 0.0
 	if tug.burst: Fx.splash(p.world, fish_node.global_position * Vector3(1, 0, 1), 1.1); Sfx.play("splash", 0.7); if sp == "cuttle": p.hud.ink()
 	strain = lerpf(strain, tug.strain(), 1.0 - exp(-dt * 6.0)); p.rig.mode = "reel"; p.rig.pull = strain
-	var near := lerpf(0.0, 2.6, clampf(me, 0, 1)); var c := _target - _dir * near + side * (sin(_fight * 1.35) * (1.1 + 0.5 * strain) - 0.35); var hop := absf(sin(_fight * 2.7 + sin(_fight * 1.3))); var y := Sea.height(c.x, c.z) - 0.12 + hop * hop * (0.42 + 0.55 * (1.0 if surge > 0.0 else 0.25))
+	var near := lerpf(0.0, 2.6, clampf(me, 0, 1)) + lunge * 2.4; var c := _target - _dir * near + side * (sin(_fight * 1.35) * (1.1 + 0.5 * strain) - 0.35); var hop := absf(sin(_fight * 2.7 + sin(_fight * 1.3))); var y := Sea.height(c.x, c.z) - 0.12 + lunge * 0.9 + (hop * hop if Db.FISH.has(sp) else 0.15) * (0.42 + 0.55 * (1.0 if surge > 0.0 else 0.25))
 	fish_node.global_position = Vector3(c.x, y, c.z); var to := (tip() - fish_node.global_position).normalized(); var x := -to; var z := x.cross(Vector3.UP).normalized(); var roll := sin(_fight * 9.0) * 0.55; var b := Basis(x, z.cross(x), z).rotated(x, roll + (0.7 if sp in ["flounder", "crab"] else 0.0)); fish_node.global_basis = b.rotated(Vector3.UP, sin(_fight * 11.0) * 0.28).scaled(Vector3.ONE * f.show * 1.15)
 	_spl -= dt; if _spl < 0.0 and hop < 0.35: _spl = 0.34; Fx.splash(p.world, Vector3(c.x, Sea.height(c.x, c.z), c.z), 0.65); Sfx.play("plop", 0.5)
 	if res > 0: _end(true)

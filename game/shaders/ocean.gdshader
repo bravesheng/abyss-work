@@ -13,6 +13,7 @@ uniform vec4 hulls[2]; // x, z, yaw, half length (0 = none)
 uniform float hull_beam = 0.7;
 uniform float hull_speed = 0.0;
 uniform float gloom = 0.0;
+uniform float tide = 0.0; // 溺流黑潮: ink with dull red streaks
 varying vec3 wpos; varying float vdepth; varying float crest; varying vec3 wnrm;
 float ground(vec2 p) {
 	vec2 uv = p / tsize + 0.5; float h = textureLod(height_tex, clamp(uv, 0.002, 0.998), 0.0).r;
@@ -71,7 +72,12 @@ void fragment() {
 	foam = clamp(foam, 0.0, 1.0);
 	float shade = 0.55 + 0.45 * clamp(dot(n, sun_dir), 0.0, 1.0);
 	body = mix(body, body * vec3(0.55, 0.50, 0.52), gloom); sss *= 1.0 - gloom * 0.6; body = mix(body, body * vec3(0.92, 0.50, 0.52), sea_dusk) * day; sss *= mix(vec3(1.0), vec3(1.5, 0.75, 0.55), sea_dusk) * day;
-	vec3 emi = (body * shade + sss) * (1.0 - fr) * 0.94 + sky_at(R.y) * fr;
+	float sky_k = 1.0;
+	if (tide > 0.0) {
+		vec2 sp = p * 0.0045 + vec2(0.0035, -0.0022) * t; vec2 wq = texture(nrm_tex, sp * 0.7).xy - 0.5; float st = texture(foam_tex, sp + wq * 0.55).g; st = smoothstep(0.52, 0.86, st) * mix(1.0, 0.55, sea_night);
+		body = mix(body, vec3(0.004, 0.006, 0.011) + vec3(0.008, 0.007, 0.014) * sea_night + vec3(0.085, 0.006, 0.010) * st, tide); sss = mix(sss, vec3(0.10, 0.012, 0.016) * max(crest + 0.10, 0.0) * day, tide); sky_k = mix(1.0, mix(0.50, 0.95, sea_night), tide); foam *= 1.0 - 0.35 * tide;
+	}
+	vec3 emi = (body * shade + sss) * (1.0 - fr) * 0.94 + sky_at(R.y) * fr * sky_k;
 	ALBEDO = mix(vec3(0.0), vec3(0.92, 0.97, 0.98), foam);
 	EMISSION = emi * (1.0 - foam) + mix(vec3(0.42, 0.52, 0.56), vec3(0.50, 0.36, 0.34), sea_dusk) * mix(1.0, 0.09, sea_night) * foam;
 	ROUGHNESS = mix(mix(0.11, 0.22, smoothstep(20.0, 420.0, dist)), 0.75, foam); METALLIC = 0.0; SPECULAR = mix(0.55, 0.2, foam);
