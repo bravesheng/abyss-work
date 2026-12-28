@@ -13,6 +13,7 @@ uniform vec4 hulls[2]; // x, z, yaw, half length (0 = none)
 uniform float hull_beam = 0.7;
 uniform float hull_speed = 0.0;
 uniform float gloom = 0.0;
+uniform float dead = 0.0; // 死音盲區: a flat dark mirror under white fog
 uniform float tide = 0.0; // 溺流黑潮: ink with dull red streaks
 varying vec3 wpos; varying float vdepth; varying float crest; varying vec3 wnrm;
 float ground(vec2 p) {
@@ -24,7 +25,7 @@ vec3 sky_at(float y) { // same ramp as sky.gdshader, widened because every pixel
 }
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float d = -ground(w.xz); vdepth = d;
-	float a = smoothstep(-0.4, 7.0, d); float dist = length(w.xz - CAMERA_POSITION_WORLD.xz);
+	float a = smoothstep(-0.4, 7.0, d) * mix(1.0, 0.28, smoothstep(2260.0, 2500.0, length(w.xz))); float dist = length(w.xz - CAMERA_POSITION_WORLD.xz);
 	vec3 n; vec3 o = swell(w.xz, a * mix(1.0, 0.55, smoothstep(150.0, 700.0, dist)), n);
 	o.y += (1.0 - a) * 0.055 * sin(sea_time * 0.9 + d * 1.6); // gentle wash on the beach
 	w += o; crest = o.y; wnrm = n; wpos = w; VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -77,7 +78,8 @@ void fragment() {
 		vec2 sp = p * 0.0045 + vec2(0.0035, -0.0022) * t; vec2 wq = texture(nrm_tex, sp * 0.7).xy - 0.5; float st = texture(foam_tex, sp + wq * 0.55).g; st = smoothstep(0.52, 0.86, st) * mix(1.0, 0.55, sea_night);
 		body = mix(body, vec3(0.004, 0.006, 0.011) + vec3(0.008, 0.007, 0.014) * sea_night + vec3(0.085, 0.006, 0.010) * st, tide); sss = mix(sss, vec3(0.10, 0.012, 0.016) * max(crest + 0.10, 0.0) * day, tide); sky_k = mix(1.0, mix(0.50, 0.95, sea_night), tide); foam *= 1.0 - 0.35 * tide;
 	}
-	vec3 emi = (body * shade + sss) * (1.0 - fr) * 0.94 + sky_at(R.y) * fr * sky_k;
+	if (dead > 0.0) { body = mix(body, vec3(0.016, 0.019, 0.021) * mix(1.0, 0.4, sea_night), dead); sss *= 1.0 - dead; foam *= 1.0 - 0.8 * dead; sky_k = mix(sky_k, 0.95, dead); }
+	vec3 emi = (body * shade + sss) * (1.0 - fr) * 0.94 + mix(sky_at(R.y), mix(vec3(0.27, 0.29, 0.30), vec3(0.011, 0.0135, 0.0170), sea_night), dead) * fr * sky_k;
 	ALBEDO = mix(vec3(0.0), vec3(0.92, 0.97, 0.98), foam);
 	EMISSION = emi * (1.0 - foam) + mix(vec3(0.42, 0.52, 0.56), vec3(0.50, 0.36, 0.34), sea_dusk) * mix(1.0, 0.09, sea_night) * foam;
 	ROUGHNESS = mix(mix(0.11, 0.22, smoothstep(20.0, 420.0, dist)), 0.75, foam); METALLIC = 0.0; SPECULAR = mix(0.55, 0.2, foam);

@@ -20,6 +20,7 @@ func _ready() -> void:
 	var tl := CanvasLayer.new(); tl.layer = 9; add_child(tl); toasts = VBoxContainer.new(); toasts.alignment = BoxContainer.ALIGNMENT_BEGIN; toasts.add_theme_constant_override("separation", 10); toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE; toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); toasts.offset_top = 132; tl.add_child(toasts)
 	Game.dawn.connect(func() -> void: if Game.active and trial == null: _toast("天亮了，商人換了一批新的渡劫果", "info"))
 	Game.leveled.connect(func(n: int) -> void: if Game.active: Sfx.play("levelup"); _toast("升到 LV %d：力氣 +%d%%，耐壓 +%d 公尺" % [n, int(Db.LV_PULL), int(Db.LV_DEPTH)], "good"))
+	Game.job_moved.connect(func(q: Dictionary) -> void: if q.got >= q.n: Sfx.play("quest"); _toast("任務完成：%s。回公會領獎" % Db.job_text(q), "good") else: _toast("任務：%s（%d／%d）" % [Db.job_text(q), q.got, q.n], "info"))
 	Game.fainted.connect(_faint); Game.toast.connect(_toast); get_tree().paused = false
 	if not Dev.args.has("shot"): show_title()
 func _notification(w: int) -> void:
@@ -73,6 +74,9 @@ func _want(id: String) -> void:
 		"cook": open(Books.Cook.new())
 		"altar": var b := Books.Altar.new(); b.begin.connect(_trial); open(b)
 		"house": var b := Books.House.new(); b.built.connect(_built); b.rest.connect(_rest); open(b)
+		"guild": open(Books.Guild.new())
+		"reborn": var b := Books.Reborn.new(); b.go_on.connect(_rebirth); open(b)
+		"aqua": var b := Books.Aqua.new(); b.built.connect(_aqua_built); open(b)
 		"home": _home()
 		"dive": _dive(-1)
 		"sub": _dive(Game.s.sub)
@@ -83,6 +87,14 @@ func _home() -> void:
 func _built() -> void: ## the page closes first, so the house can be seen going up
 	busy = true; var b := book; b.close(); await b.closed; var d := World.HOUSE - player.global_position; player.yaw = atan2(-d.x, -d.z); player.pitch = -0.05; await get_tree().create_timer(0.35).timeout; busy = false; if world == null: return
 	Sfx.play("build"); Game.build(); hud.banner("%s蓋好了" % Db.HOUSES[Game.s.house - 1].name, "愛心上限 %d 個" % Game.max_hp() if Game.s.house > 1 else "在這裡睡覺可以補滿愛心"); if Game.settings.vibrate: Input.vibrate_handheld(150)
+func _aqua_built() -> void:
+	busy = true; var b := book; b.close(); await b.closed; var d := World.AQUA - player.global_position; player.yaw = atan2(-d.x, -d.z); player.pitch = 0.05; await get_tree().create_timer(0.35).timeout; busy = false; if world == null: return
+	if not Game.build_aqua(): return
+	Sfx.play("build"); hud.banner("水族館開張了", "把背包裡的魚放進去，大家都看得到"); if Game.settings.vibrate: Input.vibrate_handheld(150)
+func _rebirth() -> void: ## 重生: step onto the altar, light, and start again one 轉 higher
+	busy = true; var b := book; b.close(); await b.closed; hud.locked = true; var at := World.reborn_at(); player.velocity = Vector3.ZERO; player.global_position = at + Vector3(0, 0.55, 0); player.face = World.GUILD_ROT; player.yaw = World.GUILD_ROT + PI + 0.25; player.pitch = -0.12; player._snap = true; Sfx.play("reborn"); await get_tree().create_timer(2.35).timeout; if world == null: return
+	world.rebirth_fx(); Game.rebirth(); fade.color = Color(0.90, 0.97, 1.0); fade.modulate.a = 0.9; if Game.settings.vibrate: Input.vibrate_handheld(500)
+	await get_tree().create_timer(0.15).timeout; await _fade(0.0, 1.1); fade.color = Color(0.012, 0.04, 0.07); hud.locked = false; busy = false; hud.banner("第 %d 次重生" % Game.s.turns, "%d轉 %d LV" % [Game.s.turns, Game.s.lv])
 func _rest() -> void:
 	busy = true; var b := book; b.close(); await b.closed; hud.locked = true; Sfx.play("sleep"); load_l.text = "睡覺中……"; await _fade(1.0, 0.6); Game.rest(); for i in 30: await get_tree().process_frame
 	load_l.text = ""; hud.locked = false; busy = false; Quality.settle(); Game.toast.emit("睡飽了，愛心補滿了。現在是%s" % Game.clock_text(), "good"); await _fade(0.0, 0.7)

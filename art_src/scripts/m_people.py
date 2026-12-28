@@ -72,3 +72,4 @@ def person(name, C, merchant=False):
     smooth_angle(obs, 50); bake(obs, .28, 0., .8, .6); export(name, obs)
 if 'player' in sys.argv: person('player', dict(skin='#ffe7c9', hat='#f6bf2e', shirt='#f4f1e6', shirt2='#2f5d8c', vest='#ef6a2c', pants='#46607a', boot='#f2b92b', sole='#6b4a2a', cuff='#e8e4d6'))
 if 'merchant' in sys.argv: person('merchant', dict(skin='#f3cda4', hat='#d8b871', shirt='#3f7d78', shirt2='#3f7d78', apron='#b8502f', pants='#5c4a3a', boot='#4a3528', sole='#2c211b', cuff='#2f625e'), True)
+if 'keeper' in sys.argv: person('keeper', dict(skin='#eec49a', hat='#2f4a63', shirt='#8f2f33', shirt2='#8f2f33', apron='#d9b25a', pants='#2f3a4a', boot='#3a2a22', sole='#211915', cuff='#d9b25a'), True)  # 會長 of 獵魚公會

@@ -54,6 +54,9 @@ func model(n: String) -> void:
 	elif n.begins_with("sub"): _pitch = 0.18; yaw = PI + 0.75; item.scale *= 1.08
 	elif n.begins_with("fruit"): _pitch = 0.16; item.scale *= 0.86; yaw = PI - 0.35 if n == "fruit13" else 0.35; sway = n == "fruit13"
 	elif n.begins_with("house"): _pitch = 0.20; yaw = PI + 0.55; sway = true; item.scale *= 1.05
+	elif n == "aqua" or n == "guild": _pitch = 0.14; yaw = PI - 0.35; sway = true; item.scale *= 1.25
+	elif n == "reborn": _pitch = 0.34; item.scale *= 0.95
+	elif n == "junk_eye": yaw = PI + 0.25; sway = true; item.scale *= 0.80
 	elif n.begins_with("chest"): _pitch = 0.34; yaw = PI + 0.42; sway = true; item.scale *= 0.92
 	elif n.begins_with("junk") or n.begins_with("mat_"): _pitch = 0.42; item.scale *= 0.86 if n != "junk_bottle" else 0.72
 	elif n == "mask": yaw = PI + 0.4; item.scale *= 0.75

@@ -19,10 +19,14 @@ var limit := 30.0
 var deepest := 0.0
 var aim := {} ## fish under the crosshair
 var fishes: Array[Dictionary] = []
+var items: Array[Dictionary] = [] ## 垃圾, 寶箱 and eyeballs that can be picked up
 var env: Environment; var key: DirectionalLight3D; var bg: MeshInstance3D; var ground: MeshInstance3D; var surf: MeshInstance3D; var snow: CPUParticles3D; var bub: CPUParticles3D; var shafts: Node3D; var beds: Node3D
 var body: Node3D; var rig: Rig; var gun: Node3D; var bolt: Node3D; var line: MeshInstance3D; var lamps: Array[SpotLight3D] = []; var beams: Array[ShaderMaterial] = []; var fill: OmniLight3D
-var _S := {}; var _hit := {}; var _from := Vector3.ZERO; var _to := Vector3.ZERO; var _cool := 0.0; var _cell := Vector2i(99999, 0); var _face := PI; var _tilt := 0.0; var _cp := Vector3.ZERO; var _cl := Vector3.ZERO; var _snap := true; var _warn := 0.0; var _breath := 1.5; var _dread := 18.0; var _cry := 2.0; var _dark := 0.0; var _d0 := 6.0; var _mesh := {}; var _next := 0.0; var _layer := -1; var _said := {}; var _eye := Vector3.ZERO ## point the camera orbits: things in front of it are mid-screen
+var _S := {}; var _hit := {}; var _from := Vector3.ZERO; var _to := Vector3.ZERO; var _cool := 0.0; var _cell := Vector2i(99999, 0); var _face := PI; var _tilt := 0.0; var _cp := Vector3.ZERO; var _cl := Vector3.ZERO; var _snap := true; var _warn := 0.0; var _breath := 1.5; var _dread := 18.0; var _cry := 2.0; var _dark := 0.0; var _d0 := 6.0; var _mesh := {}; var _next := 0.0; var _inext := 0.5; var _layer := -1; var _said := {}; var _eye := Vector3.ZERO ## point the camera orbits: things in front of it are mid-screen
 const DIVER := 4.4
+const LIGHT_AT := {bones = Vector3(-0.06, 0.0, 0.14), barrel = Vector3(-0.28, 0.16, 0.14), loosejaw = Vector3(-0.28, 0.02, 0.14), pelican = Vector3(-0.40, 0.0, 0.10)}
+const DIM := {ghost = 0.40, bones = 0.55, isopod = 0.60, eyeel = 0.60, scope = 0.22, urchin = 0.80, swallower = 0.52, barrel = 0.50, sail = 0.52, pelican = 0.50, loosejaw = 0.52} ## pale skins would burn out in the lamps
+const RIM := {ghost = 0.16, bones = 0.12, isopod = 0.26, eyeel = 0.24, scope = 0.10, urchin = 0.30, swallower = 0.30, barrel = 0.30, sail = 0.36, pelican = 0.30, loosejaw = 0.36}
 func _me() -> float: return tug.me if tug else 0.0
 func _sg() -> float: return tug.surge if tug else 0.0
 func depth() -> float: return -pos.y
@@ -31,7 +35,7 @@ func armed() -> bool: return sub >= 0 or Game.s.spear >= 0
 func reach() -> float: return _S.reach if sub >= 0 else (Db.SPEARS[Game.s.spear].reach if Game.s.spear >= 0 else 0.0)
 func power() -> float: return (_S.power if sub >= 0 else Db.SPEARS[Game.s.spear].power) * Game.strength()
 static func water(d: float) -> Color: ## never fully black, shapes must stay readable. 溺流黑潮 swallows the blue and glows a dull red near the bottom
-	return Color(0.055 * exp(-d / 14.0) + 0.030, 0.265 * exp(-d / 78.0) + 0.112, 0.300 * exp(-d / 112.0) + 0.170).lerp(Color(0.030, 0.088, 0.138), smoothstep(930.0, 1120.0, d)).lerp(Color(0.230, 0.050, 0.066), 0.88 * smoothstep(1330.0, 1620.0, d))
+	return Color(0.055 * exp(-d / 14.0) + 0.030, 0.265 * exp(-d / 78.0) + 0.112, 0.300 * exp(-d / 112.0) + 0.170).lerp(Color(0.030, 0.088, 0.138), smoothstep(930.0, 1120.0, d)).lerp(Color(0.230, 0.050, 0.066), 0.88 * smoothstep(1330.0, 1620.0, d)).lerp(Color(0.205, 0.225, 0.238), smoothstep(1730.0, 1880.0, d)) # 死音盲區: grey, nothing in it
 
 func setup(pl: Player, k: int, at: Vector3) -> void:
 	p = pl; world = p.world; hud = p.hud; sub = k; pos = at; process_priority = 1; if sub >= 0: _S = Db.SUBS[sub]
@@ -67,7 +71,7 @@ static func _grid() -> ArrayMesh:
 	ax.append_array(h); var n := ax.size(); var v := PackedVector3Array(); var ix := PackedInt32Array()
 	for z in ax: for x in ax: v.append(Vector3(x, 0, z))
 	for j in n - 1: for i in n - 1: var a := j * n + i; ix.append_array([a, a + 1, a + n, a + 1, a + n + 1, a + n])
-	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); m.custom_aabb = AABB(Vector3(-130, -2100, -130), Vector3(260, 2110, 260)); return m
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); m.custom_aabb = AABB(Vector3(-130, -2900, -130), Vector3(260, 2910, 260)); return m
 
 # ---- sea-bed scenery: one MultiMesh per kind, refilled from a hash of the cell so it never moves
 func _load_beds() -> void:
@@ -76,7 +80,7 @@ func _load_beds() -> void:
 		for mi in Mats.find_meshes(r):
 			var n := String(mi.name) if f != "rocks" else "Rock%d" % i; i += 1; if f == "plants" and n != "Kelp" or f == "rocks" and i > 2: continue
 			var m: Mesh = mi.mesh.duplicate(); for q in m.get_surface_count(): var mt := m.surface_get_material(q); m.surface_set_material(q, Mats.lib.get("rock" if f == "rocks" else ("leaf" if f == "plants" else (mt.resource_name if mt else "vcol")), Mats.lib.vcol))
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = 90; mm.visible_instance_count = 0; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-4000, -2200, -4000), Vector3(8000, 2300, 8000)); beds.add_child(o); _mesh[n] = mm
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = 90; mm.visible_instance_count = 0; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-4000, -3000, -4000), Vector3(8000, 3100, 8000)); beds.add_child(o); _mesh[n] = mm
 		r.free()
 func _fill_beds() -> void:
 	var c := Vector2i(floori(pos.x / 10.0), floori(pos.z / 10.0)); var near := pos.y - Sea.floor_y(pos.x, pos.z) < 70.0; beds.visible = near; if c == _cell or not near: return
@@ -98,7 +102,8 @@ func _fill_beds() -> void:
 
 # ---- creatures
 func _pick(d: float, bottom: float) -> String:
-	var bag := []; var tot := 0.0
+	var cs := Db.pick_cross(d) if Game.s.caught >= 5 else ""; if cs != "" and Db.FISH[cs].swim != "floor" and cs not in ["diver", "mermaid", "bones"]: _stray = true; return cs
+	_stray = false; var bag := []; var tot := 0.0
 	for s: String in Db.FISH_ORDER:
 		var f: Dictionary = Db.FISH[s]; var ok: bool
 		if f.swim == "floor": ok = bottom >= f.d[0] and bottom <= f.d[1] + 30.0 and bottom - depth() < 34.0
@@ -109,16 +114,17 @@ func _pick(d: float, bottom: float) -> String:
 			tot += w; bag.append([s, w])
 	var r := randf() * tot; for b: Array in bag: r -= b[1]; if r <= 0.0 and b[1] > 0.0: return b[0]
 	return ""
+var _stray := false ## the last pick came from another layer
 func _count(s: String) -> int: return fishes.filter(func(f: Dictionary) -> bool: return f.sp == s).size()
 func _spawn(first := false) -> void:
 	if fishes.size() >= [9, 12, 15][Quality.tier]: return
 	var a := p.yaw + randf_range(-1.7, 1.7) if randf() < 0.72 else randf() * TAU; var r := randf_range(7.0, 27.0) if first else randf_range(24.0, 34.0); var c := pos + Vector3(-sin(a) * r, randf_range(-11, 9), -cos(a) * r); var fl := Sea.floor_y(c.x, c.z); if fl > -1.4: return
 	c.y = clampf(c.y, fl + 0.7, -0.8); var s := _pick(-c.y, -fl); if s == "" or (first and s in ["diver", "echo"]): return
 	var f: Dictionary = Db.FISH[s]; var lead := {}; for i in int(f.get("school", 1)):
-		var u := pow(randf(), 1.5); var mut := Game.mut_now(); var n := Fishing.fish_model(s, mut); add_child(n); var m: ShaderMaterial = n.get_meta("mat"); m.set_shader_parameter("phase", randf() * 9.0); m.set_shader_parameter("wag_speed", 5.0 + f.v * 1.6); m.set_shader_parameter("dim", {ghost = 0.40, bones = 0.55, isopod = 0.60}.get(s, 1.0)); m.set_shader_parameter("rim_k", {ghost = 0.16, bones = 0.12, isopod = 0.26}.get(s, 0.42 if f.layer < 3 else 0.62)); var off := Vector3(randf_range(-1.7, 1.7), randf_range(-0.8, 0.8), randf_range(-1.7, 1.7)) if i > 0 else Vector3.ZERO
-		var o := {n = n, m = m, mut = mut, sp = s, f = f, u = u, q = snappedf(0.85 + u * 0.75, 0.01), cm = snappedf(lerpf(f.len[0], f.len[1], u) * (1.0 + 0.1 * mut), 0.1), sc = f.show * lerpf(0.82, 1.18, u) * (1.0 + 0.1 * mut) * (1.25 if sub < 0 else 1.5) * (1.2 if s in ["crab", "shrimp"] else 1.0), pos = c + off, dir = Vector3(sin(a * 7.0), 0, cos(a * 7.0)), want = Vector3(cos(a), 0, sin(a)), turn = randf() * 3.0, flee = 0.0, ph = randf() * 9.0, lead = lead, off = off, camo = 1.0 if s == "mimic" else 0.0, seen = 0.0}
+		var u := pow(randf(), 1.5); var mut := Game.mut_now(); var n := Fishing.fish_model(s, mut); add_child(n); var m: ShaderMaterial = n.get_meta("mat"); m.set_shader_parameter("phase", randf() * 9.0); m.set_shader_parameter("dull", 0.7 if f.layer == 4 else 0.0); m.set_shader_parameter("wag_speed", 5.0 + f.v * 1.6); m.set_shader_parameter("dim", DIM.get(s, 1.0)); m.set_shader_parameter("rim_k", RIM.get(s, 0.42 if f.layer < 3 else 0.62)); var off := Vector3(randf_range(-1.7, 1.7), randf_range(-0.8, 0.8), randf_range(-1.7, 1.7)) if i > 0 else Vector3.ZERO
+		var o := {n = n, m = m, mut = mut, sp = s, f = f, u = u, q = snappedf(0.85 + u * 0.75, 0.01), cm = snappedf(lerpf(f.len[0], f.len[1], u) * (1.0 + 0.1 * mut), 0.1), sc = f.show * lerpf(0.82, 1.18, u) * (1.0 + 0.1 * mut) * (1.25 if sub < 0 else 1.5) * (1.2 if s in ["crab", "shrimp"] else 1.0), pos = c + off, dir = Vector3(sin(a * 7.0), 0, cos(a * 7.0)), want = Vector3(cos(a), 0, sin(a)), turn = randf() * 3.0, flee = 0.0, ph = randf() * 9.0, lead = lead, off = off, camo = 1.0 if s == "mimic" else 0.0, seen = 0.0, stray = _stray}
 		if f.swim == "floor": o.pos.y = Sea.floor_y(o.pos.x, o.pos.z) + 0.2
-		if f.has("light") and _count(s) < 2: var li := OmniLight3D.new(); li.light_color = Color(f.light); li.light_energy = 2.2; li.omni_range = 7.0; li.position = Vector3(-0.42, 0.0, 0.06) if s != "bones" else Vector3(-0.06, 0.0, 0.14); n.add_child(li); o.li = li
+		if f.has("light") and _count(s) < 2: var li := OmniLight3D.new(); li.light_color = Color(f.light); li.light_energy = 2.2; li.omni_range = 7.0; li.position = LIGHT_AT.get(s, Vector3(-0.42, 0.0, 0.06)); n.add_child(li); o.li = li
 		fishes.append(o); if i == 0: lead = o
 func _swim(o: Dictionary, dt: float) -> bool: ## false = gone
 	var f: Dictionary = o.f; var to: Vector3 = o.pos - pos; var dist := to.length(); if dist > 58.0: return false
@@ -126,20 +132,20 @@ func _swim(o: Dictionary, dt: float) -> bool: ## false = gone
 	if o.turn < 0.0: o.turn = randf_range(2.0, 5.5); var a := randf() * TAU; o.want = Vector3(cos(a), randf_range(-0.22, 0.22), sin(a))
 	match String(o.sp):
 		"diver": return _stalk(o, dt, dist, to)
-		"eel", "echo", "mermaid": var tan := to.cross(Vector3.UP).normalized(); o.want = (tan + (-to.normalized() if dist > (9.0 if o.sp != "echo" else 15.0) else to.normalized() * 0.4)).normalized() # circles whoever is there
+		"eel", "echo", "mermaid", "eyeel": var tan := to.cross(Vector3.UP).normalized(); o.want = (tan + (-to.normalized() if dist > (9.0 if o.sp != "echo" else 15.0) else to.normalized() * 0.4)).normalized() # circles whoever is there
 		"mimic":
 			if o.camo > 0.02 and (dist < 8.0 or o.flee > 0.0 or o.camo < 0.99): o.camo = maxf(0.0, o.camo - dt * 1.6); if o.camo <= 0.02: o.flee = 2.5; Sfx.play("whoosh", 0.6)
 			if o.camo > 0.02: v = 0.0
 			o.m.set_shader_parameter("camo", o.camo)
 		_:
-			if dist < shy and o.flee <= 0.0 and o.sp not in ["angler", "crab", "grouper", "isopod", "seadevil", "ghost", "coela", "gulper", "bones"]: o.flee = randf_range(1.2, 2.2); o.want = (to.normalized() + Vector3(randf_range(-0.4, 0.4), randf_range(-0.1, 0.3), randf_range(-0.4, 0.4))).normalized(); if o.sp == "cuttle": _ink(o.pos)
+			if dist < shy and o.flee <= 0.0 and o.sp not in ["angler", "crab", "grouper", "isopod", "seadevil", "ghost", "coela", "gulper", "bones", "urchin", "swallower", "pelican", "scope", "loosejaw"]: o.flee = randf_range(1.2, 2.2); o.want = (to.normalized() + Vector3(randf_range(-0.4, 0.4), randf_range(-0.1, 0.3), randf_range(-0.4, 0.4))).normalized(); if o.sp == "cuttle": _ink(o.pos)
 	if not o.lead.is_empty() and o.flee <= 0.0: var g: Vector3 = o.lead.pos + o.off - o.pos; o.want = (o.lead.dir + g * 0.45).normalized()
 	if o.flee > 0.0: v = v * 2.4 + 1.6
 	if f.swim == "floor" and not (o.sp == "mimic" and o.flee > 0.0): o.want.y = 0.0
 	o.dir = (o.dir as Vector3).lerp(o.want, 1.0 - exp(-dt * (3.5 if o.flee > 0.0 else 1.3))).normalized(); o.pos += o.dir * v * dt; fl = Sea.floor_y(o.pos.x, o.pos.z)
-	if f.swim == "floor" and not (o.sp == "mimic" and o.flee > 0.0): o.pos.y = lerpf(o.pos.y, fl + {crab = 0.20, flounder = 0.06, shrimp = 0.20, mimic = 0.42, isopod = 0.17}.get(o.sp, 0.2) * o.sc, 1.0 - exp(-dt * 5.0))
-	else: o.pos.y = clampf(o.pos.y, fl + 0.5, -0.5); if f.layer >= 2 and o.pos.y > -f.d[0]: o.want.y = -0.4
-	o.n.position = o.pos; o.n.basis = (_pose(o.sp, o.dir) if f.swim != "floor" or o.flee > 0.0 and o.sp == "mimic" else _pose_floor(o.sp, o.dir, o.pos)).scaled(Vector3.ONE * o.sc); if o.has("li"): o.li.light_energy = 2.2 * (0.75 + 0.25 * sin(Sea.time * 2.3 + o.ph))
+	if f.swim == "floor" and not (o.sp == "mimic" and o.flee > 0.0): o.pos.y = lerpf(o.pos.y, fl + {crab = 0.20, flounder = 0.06, shrimp = 0.20, mimic = 0.42, isopod = 0.17, urchin = 0.30}.get(o.sp, 0.2) * o.sc, 1.0 - exp(-dt * 5.0))
+	else: o.pos.y = clampf(o.pos.y, fl + 0.5, -0.5); if f.layer >= 2 and not o.get("stray", false) and o.pos.y > -f.d[0]: o.want.y = -0.4
+	o.n.position = o.pos; o.n.basis = (_pose(o.sp, o.dir if o.sp != "eyeel" else (o.dir * 0.95 - to.normalized()).normalized()) if f.swim != "floor" or o.flee > 0.0 and o.sp == "mimic" else _pose_floor(o.sp, o.dir, o.pos)).scaled(Vector3.ONE * o.sc); if o.has("li"): o.li.light_energy = 2.2 * (0.75 + 0.25 * sin(Sea.time * 2.3 + o.ph))
 	return true
 static func _pose_floor(s: String, d: Vector3, at: Vector3) -> Basis: ## lies along the slope
 	var e := 0.6; var u := Vector3(Sea.floor_y(at.x - e, at.z) - Sea.floor_y(at.x + e, at.z), e * 2.0, Sea.floor_y(at.x, at.z - e) - Sea.floor_y(at.x, at.z + e)).normalized(); var h := (d - u * d.dot(u)).normalized(); if h.length() < 0.5: h = u.cross(Vector3.BACK).normalized()
@@ -170,6 +176,43 @@ func _ink(at: Vector3) -> void: ## 墨汁拼成人臉
 	var q := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2.ONE; q.mesh = qm; q.add_child(hz); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_texture = load("res://assets/textures/ink_face.png"); m.albedo_color = Color(0.0, 0.0, 0.01, 0.0); m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.billboard_keep_scale = true; m.disable_fog = true; m.render_priority = 5; q.material_override = m; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(q); q.global_position = at; q.scale = Vector3.ONE * 1.2
 	var tw := q.create_tween().set_parallel(); tw.tween_property(q, "scale", Vector3.ONE * 4.6, 3.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT); tw.tween_property(m, "albedo_color:a", 0.95, 0.9).set_delay(0.35); tw.tween_property(hmat, "albedo_color:a", 0.75, 0.8); tw.chain().tween_property(m, "albedo_color:a", 0.0, 1.8); tw.tween_property(hmat, "albedo_color:a", 0.0, 1.8); tw.chain().tween_callback(q.queue_free); get_tree().create_timer(6.0).timeout.connect(c.queue_free)
 
+# ---- things to pick up: they lie on the bottom or sink past, and in 死音盲區 some of them look back
+func _drift(dt: float) -> void:
+	_inext -= dt
+	if _inext < 0.0:
+		_inext = randf_range(0.8, 1.8); if items.size() < [4, 5, 7][Quality.tier]: _drop()
+	for i in range(items.size() - 1, -1, -1):
+		var o := items[i]; var to: Vector3 = o.pos - pos; var dist := to.length(); if dist > 50.0: o.n.queue_free(); items.remove_at(i); continue
+		var fl: float = Sea.floor_y(o.pos.x, o.pos.z) + 0.30 * float(o.sc); o.pos.y = maxf(o.pos.y - dt * 0.16, fl); if o.pos.y > fl + 0.05: o.pos.x += sin(Sea.time * 0.5 + o.ph) * dt * 0.12
+		o.n.position = o.pos; o.glow.material_override.albedo_color.a = 0.13 + 0.07 * sin(Sea.time * 3.0 + o.ph)
+		if o.sp == "junk:eye": var q := Basis.looking_at((p.cam.global_position - o.pos).normalized(), Vector3.UP).get_rotation_quaternion(); o.q = (o.q as Quaternion).slerp(q, 1.0 - exp(-dt * (2.4 if dist < 16.0 else 0.4))); o.n.basis = Basis(o.q).scaled(Vector3.ONE * o.sc)
+		else: o.n.basis = Basis.from_euler(Vector3(0.35 * sin(Sea.time * 0.6 + o.ph), o.ph + Sea.time * 0.35, 0.25 * cos(Sea.time * 0.5 + o.ph))).scaled(Vector3.ONE * o.sc)
+		if state == "idle" and dist < (2.0 if sub < 0 else _S.R + _S.get("twin", 0.0) + 2.6): _grab(o); return
+func _drop() -> void:
+	var a := p.yaw + randf_range(-1.2, 1.2) if randf() < 0.75 else randf() * TAU; var r := randf_range(13.0, 30.0); var c := pos + Vector3(-sin(a) * r, randf_range(-5.0, 9.0), -cos(a) * r); var fl := Sea.floor_y(c.x, c.z); if fl > -1.4: return
+	if c.y - fl < 26.0 and randf() < 0.65: c.y = fl + 0.3
+	c.y = clampf(c.y, fl + 0.3, -1.0); var l := Db.layer_of(-c.y) + 1; put_item("chest:%d" % l if randf() < 0.07 else "junk:" + Db.pick_junk(l), c)
+func put_item(k: String, c: Vector3) -> Dictionary:
+	var I := Db.info(k); var n := Mats.unit(I.model); add_child(n); if k != "junk:eye": _lit(n)
+	else: _calm(n)
+	n.position = c; var gl := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2.ONE * 1.9; gl.mesh = qm; var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_texture = Fx.soft("dot"); m.albedo_color = Color(1.0, 0.86, 0.45, 0.4) if k != "junk:eye" else Color(0.70, 0.92, 1.0, 0.4); m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.billboard_keep_scale = true; m.disable_fog = true; gl.material_override = m; gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(gl)
+	var o := {n = n, glow = gl, item = k, sp = k, pos = c, sc = float(I.show) * (1.25 if sub < 0 else 1.9), camo = 0.0, ph = randf() * 9.0, q = Quaternion(Vector3.UP, randf() * TAU)}; n.position = c; items.append(o); return o
+static var _eye_m: ShaderMaterial
+func _calm(n: Node3D) -> void: ## the white of an eye would burn out in the lamps
+	if _eye_m == null: _eye_m = Mats.lib.wet.duplicate(); _eye_m.set_shader_parameter("emit", 0.10); _eye_m.set_shader_parameter("dim", 0.34)
+	for mi in Mats.find_meshes(n): for i in mi.mesh.get_surface_count(): if mi.get_surface_override_material(i) == Mats.lib.wet: mi.set_surface_override_material(i, _eye_m)
+static var _bright := {}
+func _lit(n: Node3D) -> void: ## a little light of their own, or nobody would find them down here
+	for mi in Mats.find_meshes(n):
+		for i in mi.mesh.get_surface_count():
+			var m: ShaderMaterial = mi.get_surface_override_material(i); if m == null or m.get_shader_parameter("emit") == null and m.shader != Mats.lib.vcol.shader: continue
+			if not _bright.has(m): var c: ShaderMaterial = m.duplicate(); c.set_shader_parameter("emit", maxf(0.42, float(m.get_shader_parameter("emit") if m.get_shader_parameter("emit") != null else 0.0))); _bright[m] = c
+			mi.set_surface_override_material(i, _bright[m])
+func _grab(o: Dictionary) -> void:
+	items.erase(o); o.n.queue_free(); _puff(o.pos); var k: PackedStringArray = String(o.item).split(":"); if Game.settings.vibrate: Input.vibrate_handheld(40)
+	if k[0] == "chest": var f := Game.open_chest(int(k[1])); Game.save_game(); landed.emit(f); return
+	var f := Game.add_junk(k[1]); hud.pop("＋%s" % Db.JUNK[k[1]].name); Sfx.play("squish" if k[1] == "eye" else "pickup"); if f.new: Game.toast.emit(Db.JUNK[k[1]].name + "：" + Db.JUNK[k[1]].desc, "info")
+
 # ---- harpoon
 func press_btn() -> void: ## the 叉 button
 	if state != "idle" or _cool > 0.0: return
@@ -191,8 +234,9 @@ func _bitten() -> void:
 func _begin() -> void:
 	state = "fight"; t = 0.0; sp = _hit.sp; tug = Tug.new(sp, power(), Game.s.caught == 0); _d0 = maxf(3.5, _hit.pos.distance_to(gun.global_position)); Sfx.play("hook"); Sfx.music("fight" if not tug.boss() else "boss"); if tug.boss(): Sfx.play("scream", 0.9, 0.9)
 	if tug.danger: Game.s.hearts = true
-	fishes.erase(_hit); _hit.m.set_shader_parameter("camo", 0.0); _hit.m.set_shader_parameter("wag_speed", 17.0); _hit.m.set_shader_parameter("wag", {crab = 0.0, isopod = 0.02, echo = 0.07, bones = 0.05, coela = 0.07}.get(sp, 0.10)); _puff(_hit.pos)
+	fishes.erase(_hit); _hit.m.set_shader_parameter("camo", 0.0); _hit.m.set_shader_parameter("wag_speed", 17.0); _hit.m.set_shader_parameter("wag", {crab = 0.0, isopod = 0.02, echo = 0.07, bones = 0.05, coela = 0.07, urchin = 0.0, pelican = 0.07, swallower = 0.06}.get(sp, 0.10)); _puff(_hit.pos)
 	if sp == "cuttle": _ink(_hit.pos)
+	if _hit.get("stray", false): hud.pop("跨級！"); Sfx.play("ding", 0.7, 0.75)
 func _puff(at: Vector3) -> void: var c := Fx.parts("ring", 14, 1.4, 0.10, [Color(0.85, 1, 1, 0.8), Color(0.85, 1, 1, 0.0)], {sphere = 0.2, v0 = 0.6, v1 = 1.8, spread = 70.0, once = true}); add_child(c); c.global_position = at; c.emitting = true; get_tree().create_timer(2.0).timeout.connect(c.queue_free)
 func _end_fight(win: bool) -> void:
 	strain = 0.0; _music()
@@ -205,7 +249,8 @@ func _harpoon(dt: float) -> void:
 		"shoot":
 			var tgt: Vector3 = _hit.pos if not _hit.is_empty() and is_instance_valid(_hit.n) else _to; var d := maxf(_from.distance_to(tgt), 0.5); var u := t * 46.0 / d; bolt.global_position = _from.lerp(tgt, minf(u, 1.0)); _point(bolt, (tgt - _from).normalized()); _draw(g, bolt.global_position)
 			if u >= 1.0:
-				if not _hit.is_empty() and is_instance_valid(_hit.n): _begin()
+				if _hit.has("item") and is_instance_valid(_hit.n): state = "idle"; _cool = 0.4; bolt.visible = false; Sfx.play("reel", 0.5); _grab(_hit); _hit = {}
+				elif not _hit.is_empty() and is_instance_valid(_hit.n): _begin()
 				else: state = "idle"; _cool = 0.55; bolt.visible = false; Sfx.play("reel", 0.5)
 		"fight":
 			var r := tug.step(dt)
@@ -221,7 +266,7 @@ func _harpoon(dt: float) -> void:
 			if r != 0: _end_fight(r > 0)
 		"land":
 			var u := clampf(t / 0.65, 0, 1); _hit.pos = _from.lerp(g + (g - pos).normalized() * 0.4, u * u); _hit.n.position = _hit.pos; _hit.n.scale = Vector3.ONE * _hit.sc * (1.0 - u * 0.5); bolt.global_position = _hit.pos; _draw(g, _hit.pos)
-			if u >= 1.0: var fsh := Game.add_fish(sp, _hit.q, _hit.cm, _hit.get("mut", 0)); _hit.n.queue_free(); _hit = {}; tug = null; state = "idle"; _cool = 0.4; bolt.visible = false; Game.save_game(); landed.emit(fsh)
+			if u >= 1.0: var fsh := Game.add_fish(sp, _hit.q, _hit.cm, _hit.get("mut", 0)); fsh.cross = _hit.get("stray", false); _hit.n.queue_free(); _hit = {}; tug = null; state = "idle"; _cool = 0.4; bolt.visible = false; Game.save_game(); landed.emit(fsh)
 func _point(n: Node3D, d: Vector3) -> void: var s := n.scale; n.global_basis = Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT).scaled(s)
 func _draw(a: Vector3, b: Vector3) -> void:
 	line.visible = true; line.global_transform = Transform3D.IDENTITY; var im: ImmediateMesh = line.mesh; im.clear_surfaces(); im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP); var cp := p.cam.global_position; var sag := 0.0 if state == "fight" else 0.3
@@ -230,13 +275,13 @@ func _draw(a: Vector3, b: Vector3) -> void:
 func _aim() -> void:
 	aim = {}; if state != "idle": return
 	var cp := p.cam.global_position; var f := -p.cam.global_basis.z; var best := 9.0; var R := reach()
-	for o in fishes:
+	for o: Dictionary in fishes + items:
 		var v: Vector3 = o.pos - cp; var d := v.length(); if o.pos.distance_to(pos) > R or o.camo > 0.5: continue
 		var a := f.angle_to(v); if a < 0.085 + 0.42 * o.sc / d and a < best: best = a; aim = o
 
 # ---- frame
-func _music() -> void: Sfx.music("tide" if depth() >= 1000.0 else ("deep" if depth() > 150.0 else "calm"))
-func flow() -> Vector3: var k := smoothstep(985.0, 1090.0, depth()); return Vector3(sin(Sea.time * 0.05), -0.16, cos(Sea.time * 0.05)) * 0.55 * k ## 溺流: the black current never lets go
+func _music() -> void: Sfx.music("dead" if depth() >= 1800.0 else "tide" if depth() >= 1000.0 else ("deep" if depth() > 150.0 else "calm"))
+func flow() -> Vector3: var k := smoothstep(985.0, 1090.0, depth()) * (1.0 - smoothstep(1780.0, 1860.0, depth())); return Vector3(sin(Sea.time * 0.05), -0.16, cos(Sea.time * 0.05)) * 0.55 * k ## 溺流: the black current never lets go
 func step(dt: float) -> void: ## called by Player every frame while diving
 	if state == "over": return
 	t += dt; age += dt; var st := hud.stick() if state == "idle" or state == "shoot" else Vector2.ZERO; var b := Basis(Vector3.UP, p.yaw) * Basis(Vector3.RIGHT, p.pitch); var v := 0.0
@@ -247,7 +292,7 @@ func step(dt: float) -> void: ## called by Player every frame while diving
 	if Vector2(n.x, n.z).length() > (Sea.EDGE if p.aboard else maxf(86.0, Vector2(pos.x, pos.z).length())): n.x = pos.x; n.z = pos.z; if not p.aboard: _tell("沒有船接應，不能再往外游了")
 	var fy := Sea.floor_y(n.x, n.z) + cl; if n.y < fy: n.y = lerpf(n.y, fy, 0.5) if n.y > fy - 0.5 else fy; vel.y = maxf(vel.y, 0.0)
 	n.y = minf(n.y, roof); pos = n; deepest = maxf(deepest, depth()); if depth() > Game.s.deepest: Game.s.deepest = snappedf(depth(), 0.1)
-	_pressure(dt); _pose_body(dt, st); _look(dt); _aim(); _harpoon(dt); _fill_beds(); _next -= dt; if _next < 0.0: _next = 0.35; _spawn()
+	_pressure(dt); _pose_body(dt, st); _look(dt); _aim(); _harpoon(dt); _fill_beds(); _drift(dt); _next -= dt; if _next < 0.0: _next = 0.35; _spawn()
 	for i in range(fishes.size() - 1, -1, -1): var o := fishes[i]; if not _swim(o, dt): o.n.queue_free(); fishes.remove_at(i)
 	_sound(dt); var ly := Db.layer_of(depth())
 	if ly != _layer:
@@ -279,12 +324,12 @@ func _look(dt: float) -> void:
 	cam.fov = lerpf(cam.fov, 62.0 - strain * 3.0, 1.0 - exp(-dt * 4.0)); var dread := 1.0 - 0.45 * smoothstep(0.4, 1.0, press); env.background_color = w; env.fog_light_color = w * dread; env.fog_density = lerpf(0.030, 0.024, smoothstep(0.0, 250.0, d)) + press * 0.02
 	env.ambient_light_color = Color(w.r * 1.5 + 0.045 + 0.16 * exp(-n / 12.0), w.g * 1.25 + 0.075, w.b * 1.2 + 0.105); env.ambient_light_energy = lerpf(1.25, 0.95, smoothstep(60.0, 420.0, n)) * dread; key.light_color = Color(0.96, 1.0, 0.94).lerp(Color(0.58, 0.94, 1.0), smoothstep(1.0, 26.0, n)).lerp(Color(0.25, 0.55, 1.0), smoothstep(5.0, 90.0, n)); key.light_energy = 1.7 * exp(-n / 70.0) + 0.16
 	var m: ShaderMaterial = bg.material_override; m.set_shader_parameter("mid", w * dread); m.set_shader_parameter("up", (water(maxf(n - 24.0, 0.0)) * 1.45 + Color(0.05, 0.12, 0.10) * exp(-n / 22.0)) * dread); m.set_shader_parameter("down", water(n + 60.0) * 0.45); bg.global_position = _cp
-	ground.position = Vector3(snappedf(pos.x, 2.0), 0, snappedf(pos.z, 2.0)); ground.visible = pos.y - Sea.floor_y(pos.x, pos.z) < 115.0; surf.visible = d < 95.0; surf.position = Vector3(pos.x, 0, pos.z); surf.material_override.set_shader_parameter("water", water(d * 0.5 + n - d)); snow.position = _cp + b * Vector3(0, 0, -6.0); var fl := flow(); snow.gravity = Vector3(0, -0.01, 0) + fl * 0.55; snow.color = Color(1, 1, 1).lerp(Color(1.0, 0.42, 0.36), smoothstep(1250.0, 1550.0, d))
+	ground.position = Vector3(snappedf(pos.x, 2.0), 0, snappedf(pos.z, 2.0)); ground.visible = pos.y - Sea.floor_y(pos.x, pos.z) < 115.0; surf.visible = d < 95.0; surf.position = Vector3(pos.x, 0, pos.z); surf.material_override.set_shader_parameter("water", water(d * 0.5 + n - d)); snow.position = _cp + b * Vector3(0, 0, -6.0); var fl := flow(); snow.gravity = Vector3(0, -0.01, 0) + fl * 0.55; snow.color = Color(1, 1, 1).lerp(Color(1.0, 0.42, 0.36), smoothstep(1250.0, 1550.0, d)).lerp(Color(0.80, 0.84, 0.86), smoothstep(1740.0, 1860.0, d))
 	shafts.visible = d < 48.0 and Quality.tier > 0; if shafts.visible: (shafts.get_meta("m") as ShaderMaterial).set_shader_parameter("k", 0.34 * exp(-n / 26.0)); for i in shafts.get_child_count(): var h := hash(Vector2i(i, 7)); var gx := fposmod(float(h % 977) - _cp.x, 60.0) - 30.0; var gz := fposmod(float((h / 977) % 991) - _cp.z, 60.0) - 30.0; shafts.get_child(i).position = Vector3(_cp.x + gx, 0.0, _cp.z + gz)
 func _sound(dt: float) -> void:
-	var d := depth(); Sfx.loop("amb_under", lerpf(0.55, 0.28, smoothstep(40.0, 300.0, d))); Sfx.loop("amb_deep", smoothstep(90.0, 420.0, d) * 0.7); if sub >= 0: Sfx.loop("sub_hum", 0.22 + 0.25 * clampf(vel.length() / 8.0, 0, 1), 0.85 + vel.length() * 0.02)
+	var d := depth(); var hush := 1.0 - 0.9 * smoothstep(1770.0, 1860.0, d); Sfx.loop("amb_under", lerpf(0.55, 0.28, smoothstep(40.0, 300.0, d)) * hush); Sfx.loop("amb_deep", smoothstep(90.0, 420.0, d) * 0.7 * hush); if sub >= 0: Sfx.loop("sub_hum", 0.22 + 0.25 * clampf(vel.length() / 8.0, 0, 1), 0.85 + vel.length() * 0.02)
 	if press > 0.35: Sfx.loop("heart", smoothstep(0.35, 0.9, press) * 0.9, 0.9 + press * 0.5)
-	_breath -= dt; if _breath < 0.0: _breath = randf_range(3.6, 5.0) if sub < 0 else randf_range(7.0, 10.0); Sfx.play("bubble" if sub < 0 else "ping", 0.35 if sub < 0 else 0.30)
+	_breath -= dt; if _breath < 0.0: _breath = randf_range(3.6, 5.0) if sub < 0 else randf_range(7.0, 10.0); Sfx.play("bubble" if sub < 0 else "ping", 0.35 if sub < 0 else 0.30 * hush); if d > 1860.0 and sub >= 0 and not _said.has("mute"): _said["mute"] = 1; Game.toast.emit("聲納送出去的聲音，沒有回來", "bad")
 	if state == "idle": # the 魔王 calls with stolen voices, louder the closer it is
 		_cry -= dt
 		if _cry < 0.0:

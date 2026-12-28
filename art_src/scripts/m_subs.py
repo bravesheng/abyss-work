@@ -77,16 +77,26 @@ def subs(ids):
      7: dict(L=4.9, R=1.12, col='#f4f3ec', col2='#d9482f', trim='#8f9aa0', dome=.98, nose=None, rings=2, tanks=(.30, 2.6, '#d9482f'), thrs=[(1.68, -1.4, .1, .26, 0), (1.62, .3, .6, .2, 1)], tower=(.9, 1.5, .6), port=3, lamps=5, gs=1.0),
      8: dict(L=4.6, R=.86, col='#2f6d63', col2='#e6b23c', trim='#e0b25a', dome=1.02, twin=.98, rings=1, thrs=[(2.15, -.8, .1, .24, 0), (2.1, .3, .5, .2, 1)], port=2, lamps=5, gs=1.05, glowc='#ffe08a'),
      9: dict(L=5.9, R=1.10, col='#6a7680', col2='#3a444d', trim='#cfd6da', dome=.98, tail=.12, fins=[('side', 1.0, .1, -.25, 1.35, 1.4, 14), ('top', 0, -.2, .95, 1.3, 1.5, 0), ('side', .5, -2.35, 0, .8, .8, 0), ('top', 0, -2.4, .3, 1.1, .9, 0)], thrs=[(1.55, -1.5, -.45, .26, 0)], port=3, skids=False, lamps=4, gs=1.15),
-     10: dict(L=6.4, R=1.24, col='#171a2b', col2='#2b2450', trim='#d9a93a', dome=1.0, tail=.16, rings=3, glowc='#a86bff', tanks=(.34, 3.2, '#2b2450'), fins=[('side', 1.1, -2.1, .1, 1.2, 1.3, -10), ('top', 0, -2.2, .7, 1.2, 1.3, 0)], thrs=[(1.95, -1.6, -.2, .32, 0), (1.9, .5, .7, .25, 1)], tower=(.9, 1.7, .6), port=3, lamps=6, gs=1.25)}
+     10: dict(L=6.4, R=1.24, col='#171a2b', col2='#2b2450', trim='#d9a93a', dome=1.0, tail=.16, rings=3, glowc='#a86bff', tanks=(.34, 3.2, '#2b2450'), fins=[('side', 1.1, -2.1, .1, 1.2, 1.3, -10), ('top', 0, -2.2, .7, 1.2, 1.3, 0)], thrs=[(1.95, -1.6, -.2, .32, 0), (1.9, .5, .7, .25, 1)], tower=(.9, 1.7, .6), port=3, lamps=6, gs=1.25),
+     # 1.4.0
+     11: dict(L=6.6, R=1.22, col='#5a646c', col2='#33393f', trim='#cfd8dc', dome=1.0, tail=.12, glowc='#dff6ff', band=(.30, .60), fins=[('side', 1.1, .3, -.1, 1.5, 1.6, 8), ('side', .6, -2.6, 0, 1.0, 1.0, 0), ('top', 0, -2.6, .4, 1.3, 1.1, 0)], thrs=[(1.75, -1.7, -.4, .32, 0)], tower=(.8, 2.0, .42), port=4, skids=False, lamps=6, gs=1.35),
+     12: dict(L=6.8, R=1.28, col='#6e1420', col2='#241a20', trim='#e0ab3a', dome=1.0, tail=.16, rings=3, glowc='#ffcf6a', tanks=(.36, 3.4, '#8f1f2a'), fins=[('side', 1.15, -2.3, .1, 1.4, 1.5, -12), ('top', 0, -2.4, .7, 1.4, 1.5, 0)], thrs=[(2.05, -1.8, -.2, .36, 0), (2.0, .6, .75, .27, 1)], tower=(1.0, 1.8, .66), port=4, lamps=6, gs=1.45),
+     13: dict(L=7.2, R=1.32, col='#0e0d12', col2='#1c1a24', trim='#e8b84a', dome=1.02, tail=.14, rings=3, glowc='#ffcf5a', fins=[('side', 1.2, .2, -.2, 1.9, 1.9, 12), ('side', 1.0, -2.6, .1, 1.4, 1.4, -14), ('top', 0, -.4, 1.15, 1.2, 1.9, 0), ('top', 0, -2.7, .6, 1.6, 1.5, 0)], thrs=[(1.95, -1.9, -.5, .38, 0)], port=4, skids=False, lamps=7, gs=1.55)}
     for i in ids: sub(i, **T[i])
 def spears():
-    for i, (g, m, t, L) in enumerate((('#a9713f', '#9aa4aa', '#d9603a', 1.05), ('#2b333c', '#d9e6e4', '#2f8fa0', 1.2), ('#3a2a5a', '#f0c64a', '#8a6bff', 1.35))):
+    for i, (g, m, t, L) in enumerate((('#a9713f', '#9aa4aa', '#d9603a', 1.05), ('#2b333c', '#d9e6e4', '#2f8fa0', 1.2), ('#3a2a5a', '#f0c64a', '#8a6bff', 1.35),
+     ('#d9d2bd', '#efe9d6', '#5f8f8a', 1.40), ('#2b333c', '#b9c6cf', '#58e6ff', 1.44), ('#3a1218', '#c8323a', '#ff8a5a', 1.48), ('#5a3a10', '#ffd05a', '#fff0b0', 1.52), ('#14202f', '#2f7dff', '#ffc845', 1.58))):
         reset(); b = B('Spear'); wd = 'wood' if i == 0 else 'cloth'
         b.tube([(0, -.10, -.02), (0, -.26, -.04), (0, -.36, -.06)], [.022, .030, .040], g, wd, seg=10); b.box((.04, .16, .055), (0, 0, 0), color=g, mat='vcol', bevel=.012, seg=3); b.tube([(0, .02, -.03), (0, .0, -.13)], [.020, .018], g, wd, seg=9); b.tube([(0, .075, -.03), (0, .075, -.075), (0, .02, -.08)], .006, m, 'metal', seg=6)
         b.cyl(.021, L*.62, (0, .06, .01), Y, color=m, mat='metal', seg=14); b.cyl(.026, .07, (0, .06+L*.60, .01), Y, color=t, mat='vcol', seg=14); b.cyl(.026, .05, (0, .16, .01), Y, color=t, mat='vcol', seg=14)
         for x in (-.034, .034): b.tube([(x*.5, .06+L*.62, .012), (x, .06+L*.45, .02), (x*.6, .16, .042)], .006, t, 'cloth', seg=6)
         b.tube([(0, .1, .045), (0, .06+L*.95, .045)], .0055, '#e9eef0', 'metal', seg=7); b.lathe([(.0055, 0), (.017, .012), (0, .10)], (0, .06+L*.95, .045), Y, color='#ffb27a', mat='metal', seg=4)
-        b.cyl(.036, .03, (.035, .12, -.02), (0, 90, 0), color=m, mat='metal', seg=16); finish(f'spear{i+1}', b, floor=None, dist=.1, ang=45)
+        b.cyl(.036, .03, (.035, .12, -.02), (0, 90, 0), color=m, mat='metal', seg=16)
+        if i > 2:  # 1.4.0: heavier heads, side blades and lit bands
+            for q in range(i-2): ring(b, .030, .0065, (0, .22+.09*q, .01), Y, t, 'glow' if i in (4, 7) else 'gold', seg=16, ts=7)
+            for x in (-1, 1): b.tube([(x*.012, .06+L*.86, .045), (x*.055, .06+L*.80, .045), (x*.075, .06+L*.93, .045)], [.008, .008, .002], m, 'metal', seg=6)
+            b.lathe([(.0055, 0), (.026+.003*(i-3), .018), (0, .17)], (0, .06+L*.95, .045), Y, color=t, mat='gold' if i == 6 else 'metal', seg=4); b.box((.05, .20, .03), (0, .24, -.028), color=g, mat='vcol', bevel=.01, seg=2)
+        finish(f'spear{i+1}', b, floor=None, dist=.1, ang=45)
     reset(); b = B('Bolt'); b.tube([(0, -.6, 0), (0, .42, 0)], .0085, '#e9eef0', 'metal', seg=8); b.lathe([(.009, 0), (.034, .03), (0, .19)], (0, .40, 0), Y, color='#ffb27a', mat='metal', seg=4)
     for a in range(3): d = Vector((math.cos(a*2.094), 0, math.sin(a*2.094))); b.tube([(0, .44, 0), Vector((0, .30, 0))+d*.05], .005, '#e9eef0', 'metal', seg=5); b.box((.05, .12, .006), Vector((0, -.52, 0))+d*.03, (0, -a*120, 0), color='#d9603a', mat='vcol', bevel=.002)
     finish('bolt', b, floor=None, dist=.1, ang=45)

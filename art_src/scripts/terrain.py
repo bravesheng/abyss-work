@@ -24,7 +24,7 @@ st = 2.6; b = hill/st; fr = b-np.floor(b); hill = (np.floor(b)+ss(.32, .92, fr))
 reef = np.exp(-(np.hypot((X-52)/16, (Z-2)/11))**2); h += reef*(1.6+1.9*np.maximum(fbm(5, 8, 4), -.3))*ss(-26, -3, d)*(1-ss(-3, 1, d))
 def flat(x, z, y, r0, r1):
     global h; w = 1-ss(r0, r1, np.hypot(X-x, Z-z)); h = h*(1-w)+y*w
-P = dict(stall=(-10., 25.5, 1.75, 4.2, 8.5), camp=(9.5, 22.5, 1.85, 3, 7), spawn=(0., 16., 2.0, 3, 9), light=(19., -17., 9.6, 3.6, 7.5), house=(-14.5, 10.5, 2.75, 4.9, 8.6))
+P = dict(stall=(-10., 25.5, 1.75, 4.2, 8.5), camp=(9.5, 22.5, 1.85, 3, 7), spawn=(0., 16., 2.0, 3, 9), light=(19., -17., 9.6, 3.6, 7.5), house=(-14.5, 10.5, 2.75, 4.9, 8.6), guild=(-16.5, -8.5, 4.7, 6.4, 9.6), aqua=(21.5, 8.5, 2.95, 5.7, 8.8))
 for k in P: flat(*P[k])
 # trail from spawn to the lighthouse
 wp = np.array([(0, 22), (1, 12), (4, 2), (3, -8), (-1, -17), (4, -26), (13, -26), (17, -20)], float); path = np.full((N, N), 99.); hp = None
@@ -37,6 +37,10 @@ C = np.array(C+[wp[-1]]); samp = lambda x, z: h[int(round((z+S/2)/S*(N-1))), int
 ph = np.array([samp(*c) for c in C]); k = np.hanning(61); k /= k.sum(); ph = np.convolve(np.pad(ph, 30, 'edge'), k, 'valid'); best = np.zeros((N, N))
 for c, y in zip(C, ph): e = np.hypot(X-c[0], Z-c[1]); m = e < path; path = np.where(m, e, path); best = np.where(m, y, best)
 w = 1-ss(1.2, 4.6, path); h = h*(1-w)+best*w
+for ps in ([(3.4, -3.5), (-1.5, -4.2), (-6, -6.2), (-11, -7.6)], [(1.0, 12.0), (7, 13.2), (12.5, 12.4), (17, 10.4)]):  # side trails to 獵魚公會 and 水族館
+    q = np.array(ps, float); t = np.linspace(0, len(q)-1, 70); xs, zs = np.interp(t, range(len(q)), q[:, 0]), np.interp(t, range(len(q)), q[:, 1]); k3 = np.hanning(15); k3 /= k3.sum(); xs = np.convolve(np.pad(xs, 7, 'edge'), k3, 'valid'); zs = np.convolve(np.pad(zs, 7, 'edge'), k3, 'valid'); ys = np.array([samp(a, c) for a, c in zip(xs, zs)]); k4 = np.hanning(31); k4 /= k4.sum(); ys = np.convolve(np.pad(ys, 15, 'edge'), k4, 'valid'); e2 = np.full((N, N), 99.); h2 = np.zeros((N, N))
+    for a, c, y in zip(xs, zs, ys): e = np.hypot(X-a, Z-c); m = e < e2; e2 = np.where(m, e, e2); h2 = np.where(m, y, h2)
+    w = 1-ss(1.0, 3.8, e2); h = h*(1-w)+h2*w; path = np.minimum(path, e2)
 # 渡劫臺 on the very top, reached by steps that wind up from the lighthouse terrace (same points in scripts/world.gd)
 wp2 = np.array([(17, -20), (15.2, -21.9), (12.4, -22.7), (9.9, -21.9), (9.6, -19.6)], float); top = 13.2; p2 = np.full((N, N), 99.); b2 = np.zeros((N, N)); C2 = []
 for i in range(len(wp2)-1):

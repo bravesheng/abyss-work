@@ -12,6 +12,7 @@ signal leveled(lv: int)
 signal dawn ## a new day: the merchant has new fruit
 signal bitten(left: int) ## a heart was lost
 signal fainted ## the last one
+signal job_moved(q: Dictionary) ## a job of 獵魚公會 got closer to its goal
 const HEAL_SEC := 50.0 ## one heart grows back in this time
 const REST_H := 4.0 ## hours awake before the bed helps again
 var _heal := 0.0
@@ -28,7 +29,7 @@ func _ready() -> void:
 	codex.merge(_read("user://codex.json"), true); settings.merge(_read("user://settings.json"), true)
 	if int(settings.tier) >= 0: Quality.auto = false; Quality.set_tier.call_deferred(int(settings.tier))
 func fresh() -> void:
-	s = {v = 4, hp = Db.HP, hearts = false, junk = {}, mats = {}, house = 0, passed = [], awake = 24.0, chests = 0, clock = 8.0, day = 1, stock = [], fruits = [], trials = 0, lv = 1, xp = 0, seen = {}, subs = [], sub = -1, spears = [], spear = -1, deepest = 0.0, money = Db.START_MONEY, rods = [], rod = -1, boats = [], boat = -1, gear = {}, fish = [], rings = [], equip = [], uid = 1, caught = 0, best = {}, buff = {}, time = 0.0, step = 0, pos = []}
+	s = {v = 5, home = 0, turns = 0, reborn = [], starred = [], rank = 1, rank_n = 0, jobs_done = 0, board = [], jobs = [], aqua = false, tank = [], hp = Db.HP, hearts = false, junk = {}, mats = {}, house = 0, passed = [], awake = 24.0, chests = 0, clock = 8.0, day = 1, stock = [], fruits = [], trials = 0, lv = 1, xp = 0, seen = {}, subs = [], sub = -1, spears = [], spear = -1, deepest = 0.0, money = Db.START_MONEY, rods = [], rod = -1, boats = [], boat = -1, gear = {}, fish = [], rings = [], equip = [], uid = 1, caught = 0, best = {}, buff = {}, time = 0.0, step = 0, pos = []}
 	s.fruits.resize(Db.FRUITS.size()); s.fruits.fill(0); restock()
 func _process(dt: float) -> void:
 	if not active or hold or get_tree().paused: return
@@ -47,7 +48,7 @@ func clock_text() -> String: var h: float = s.clock; return "%s %d:%d0" % ["夜�
 func restock() -> void: ## 渡劫果: the better the fruit, the more days it is simply not there
 	s.stock = []
 	for i in Db.FRUITS.size(): var has: bool = randf() < Db.FRUITS[i].rare; s.stock.append((1 + randi() % (3 if i < 4 else (2 if i < 9 else 1))) if has else 0)
-	s.stock[0] = maxi(s.stock[0], 2)
+	s.stock[0] = maxi(s.stock[0], 2); new_board()
 
 # ---- files
 func _read(p: String) -> Dictionary:
@@ -73,12 +74,16 @@ func save_settings() -> void: _write("user://settings.json", settings)
 func start(i: int) -> void:
 	slot = i; fresh(); var d := slot_info(i)
 	if not d.is_empty():
-		var from := int(d.get("v", 1)); var old := from < 2; s.merge(d, true); s.v = 4
-		for k in ["money", "rod", "boat", "sub", "spear", "lv", "xp", "uid", "caught", "step", "day", "trials", "hp", "house", "chests"]: s[k] = int(s[k])
+		var from := int(d.get("v", 1)); var old := from < 2; s.merge(d, true); s.v = 5
+		for k in ["money", "rod", "boat", "sub", "spear", "lv", "xp", "uid", "caught", "step", "day", "trials", "hp", "house", "chests", "home", "turns", "rank", "rank_n", "jobs_done"]: s[k] = int(s[k])
 		for k in ["rods", "boats", "subs", "spears", "equip", "stock", "fruits", "passed"]: s[k] = s[k].map(func(x: Variant) -> int: return int(x))
-		for a: Dictionary in s.fish + s.rings: a.id = int(a.id); a.g = int(a.g); a.st = int(a.get("st", 0)); if a.has("mut"): a.mut = int(a.mut)
+		for a: Dictionary in s.fish + s.rings + s.tank: a.id = int(a.id); a.g = int(a.g); a.st = int(a.get("st", 0)); if a.has("mut"): a.mut = int(a.mut)
 		for a: Dictionary in [s.junk, s.mats]: for k: String in a: a[k] = int(a[k])
-		s.hp = clampi(s.hp, 1, max_hp())
+		for q: Dictionary in s.board + s.jobs: for k: String in q: if q[k] is float: q[k] = int(q[k])
+		if from < 5: # 1.4.0: the house on the plot can be chosen, and the guild starts at the rank this player is worth
+			s.home = s.house; for r: Dictionary in s.rings: s.rank = maxi(s.rank, mini(r.g, 6))
+			new_board()
+		s.home = clampi(s.home, mini(1, s.house), s.house); s.hp = clampi(s.hp, 1, max_hp())
 		if old: # saves from before levels existed: count what is already owned
 			for k: String in ["rod", "boat"]: for n: int in s[k + "s"]: gain(k, n)
 			for k: String in s.gear: see("gear", k); gain("gear", k)
@@ -111,10 +116,12 @@ func power() -> float: return (Db.RODS[s.rod].power if s.rod >= 0 else 0.0) * st
 func tolerance() -> float: return minf(200.0, (30.0 + Db.LV_DEPTH * (s.lv - 1)) * (1.0 + stat("guard") / 100.0)) ## metres a diver bears without strain
 ## 經驗值: the first time something is obtained is worth more than the next ones
 func gain(kind: String, key: Variant, fresh_xp := Db.XP_NEW) -> int:
-	var k := "%s:%s" % [kind, key]; var n := Db.XP_AGAIN if s.seen.has(k) else fresh_xp; s.seen[k] = 1; s.xp += n; var up := false
+	var k := "%s:%s" % [kind, key]; var n := Db.XP_AGAIN if s.seen.has(k) else fresh_xp; s.seen[k] = 1; add_xp(n); return n
+func add_xp(n: int) -> void:
+	s.xp += n; var up := false
 	while s.xp >= Db.xp_need(s.lv): s.xp -= Db.xp_need(s.lv); s.lv += 1; up = true
 	xp_gained.emit(n); if up: leveled.emit(s.lv)
-	return n
+func lv_text() -> String: return ("%d轉 " % s.turns if s.turns > 0 else "") + "LV %d" % s.lv
 func ring(id: int) -> Dictionary:
 	for r: Dictionary in s.rings: if r.id == id: return r
 	return {}
@@ -133,7 +140,7 @@ func buy(kind: String, i: int) -> bool:
 func mut_now() -> int: return 0 if is_day() else Db.roll_mut() ## 晚上抓魚魚會變異
 func add_fish(sp: String, q: float, cm: float, mut := 0) -> Dictionary:
 	var f := {mut = mut, id = s.uid, sp = sp, q = q, cm = cm, g = Db.FISH[sp].ring, ring = true}; s.uid += 1; s.fish.append(f); s.caught += 1
-	f.st = 0; see("fish", sp); f.new = not s.seen.has("fish:" + sp); f.xp = gain("fish", sp); f.record = cm > float(s.best.get(sp, 0.0)); s.best[sp] = maxf(cm, float(s.best.get(sp, 0.0))); changed.emit(); return f
+	f.st = 0; see("fish", sp); f.new = not s.seen.has("fish:" + sp); f.xp = gain("fish", sp); f.record = cm > float(s.best.get(sp, 0.0)); s.best[sp] = maxf(cm, float(s.best.get(sp, 0.0))); job_event("fish", sp, mut); changed.emit(); return f
 func peel(f: Dictionary) -> Dictionary: ## 剝離: fish keeps its flesh value, the ring becomes its own item
 	if not f.ring: return {}
 	f.ring = false; var r := _add_ring(f.sp, f.g, 0, f.q); changed.emit(); return r
@@ -183,15 +190,19 @@ func toggle_equip(id: int) -> bool:
 ## 渡劫: a ring whose level is still out of reach can be forced on at the altar
 func can_wear(r: Dictionary) -> bool: return s.lv >= Db.ring_lv(r.g) or r.id in s.equip
 ## 剛好 45 LV 也能渡劫: every grade can be taken to the altar once even when the level is already high enough
-func trial_ok(r: Dictionary) -> bool: return not r.is_empty() and r.g > 1 and (r.g not in s.passed or not can_wear(r))
-func trial_rings() -> Array: ## all locked rings, and the strongest one of each grade that is wearable but never went through
-	var best := {}; for r: Dictionary in s.rings: if trial_ok(r) and can_wear(r) and (not best.has(r.g) or Db.ring_value(r) > Db.ring_value(best[r.g])): best[r.g] = r
-	return s.rings.filter(func(r: Dictionary) -> bool: return not can_wear(r) or best.get(r.g, {}).get("id", -1) == r.id)
+func trial_ok(r: Dictionary) -> bool: return not r.is_empty() and (grade_open(r) or star_open(r))
+func grade_open(r: Dictionary) -> bool: return r.g > 1 and (r.g not in s.passed or not can_wear(r))
+func star_open(r: Dictionary) -> bool: return r.st > 0 and "%d-%d" % [r.g, r.st] not in s.starred ## 帶星的魚環也要渡劫, once for every colour and number of stars
+func trial_gain(r: Dictionary) -> int: return (Db.trial_gain(r.g, s.lv) if grade_open(r) else 0) + (Db.STAR_LV[r.st] if star_open(r) else 0)
+func trial_rings() -> Array: ## all locked rings, and of the wearable ones the strongest of each colour and star that never went through
+	var best := {}; for r: Dictionary in s.rings: var k: int = r.g * 10 + r.st; if trial_ok(r) and can_wear(r) and (not best.has(k) or Db.ring_value(r) > Db.ring_value(best[k])): best[k] = r
+	return s.rings.filter(func(r: Dictionary) -> bool: return not can_wear(r) or best.get(r.g * 10 + r.st, {}).get("id", -1) == r.id)
 func trial_eat(k: int) -> bool:
 	if s.fruits[k] < 1: return false
 	s.fruits[k] -= 1; s.trials += 1; changed.emit(); save_game(); return true
 func trial_win(r: Dictionary) -> Dictionary: ## levels first, then the ring takes the place of the weakest one if all eight are worn
-	var lv0: int = s.lv; s.lv += Db.trial_gain(r.g, s.lv); var out := {}; if r.g not in s.passed: s.passed.append(r.g)
+	var lv0: int = s.lv; var out := {}; var star := star_open(r); s.lv += trial_gain(r); if r.g > 1 and r.g not in s.passed: s.passed.append(r.g)
+	if star: s.starred.append("%d-%d" % [r.g, r.st])
 	if r.id in s.equip: changed.emit(); save_game(); return {from = lv0, to = s.lv, off = out}
 	if s.equip.size() >= Db.EQUIP_MAX: var eq := equipped(); eq.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return Db.ring_value(x) * WORTH[Db.FISH[x.sp].stat] < Db.ring_value(y) * WORTH[Db.FISH[y.sp].stat]); out = eq[0]; s.equip.erase(out.id)
 	s.equip.append(r.id); changed.emit(); save_game(); return {from = lv0, to = s.lv, off = out}
@@ -215,7 +226,7 @@ func faint() -> void: s.hp = ceili(max_hp() * 0.5); _heal = 0.0; changed.emit();
 
 # ---- 垃圾, 寶箱 and the house
 func add_junk(k: String) -> Dictionary:
-	var f := {junk = k, new = not s.seen.has("junk:" + k), xp = 0}; f.xp = gain("junk", k); s.junk[k] = s.junk.get(k, 0) + 1; changed.emit(); return f
+	var f := {junk = k, new = not s.seen.has("junk:" + k), xp = 0}; f.xp = gain("junk", k); s.junk[k] = s.junk.get(k, 0) + 1; job_event("junk", k); changed.emit(); return f
 func break_junk(k: String, n := 1) -> Dictionary: ## 分解
 	var got := {}; n = mini(n, s.junk.get(k, 0)); if n < 1: return got
 	s.junk[k] -= n; if s.junk[k] < 1: s.junk.erase(k)
@@ -234,20 +245,77 @@ func can_build() -> bool: var n := house_next(); return not n.is_empty() and s.m
 func build() -> bool:
 	if not can_build(): return false
 	var n := house_next(); s.money -= n.price; for k: String in n.mats: s.mats[k] -= n.mats[k]
-	s.house += 1; s.hp = max_hp(); gain("house", s.house); changed.emit(); save_game(); return true
+	s.house += 1; s.home = s.house; s.hp = max_hp(); gain("house", s.house); changed.emit(); save_game(); return true
+func move_in(i: int) -> void: ## any finished house can stand on the plot again; the hearts stay
+	if i >= 1 and i <= s.house: s.home = i; changed.emit(); save_game()
 func can_rest() -> bool: return s.house > 0 and s.awake >= REST_H
 func rest() -> void: ## by day until the evening, by night until dawn
 	if is_day(): s.clock = 19.0
 	else: s.clock = DAWN + 0.05; s.day += 1; restock(); dawn.emit()
 	s.awake = 0.0; s.hp = max_hp(); _heal = 0.0; changed.emit(); save_game()
+# ---- 獵魚公會
+func make_job(rank: int, first := false) -> Dictionary:
+	var L: Array = Db.JOBS[rank - 1]; var i := 0 if first else randi() % L.size(); var q: Dictionary = L[i].duplicate()
+	if q.kind == "fish" and q.has("ring"): var g: int = q.ring; q.sp = Db.FISH_ORDER.filter(func(x: String) -> bool: return Db.FISH[x].ring == g and not Db.FISH[x].has("boss") and x not in ["diver", "bones"]).pick_random(); q.erase("ring")
+	q.merge({id = s.uid, rank = rank, got = 0, pay = Db.RANK_PAY[rank - 1] if i == 0 else roundi(Db.RANK_PAY[rank - 1] * randf_range(0.9, 1.25) / 50.0) * 50}); s.uid += 1; return q
+func job_key(q: Dictionary) -> String: return "%s%s%s%s%s" % [q.kind, q.get("sp", ""), q.get("g", ""), q.get("st", ""), q.get("k", "")]
+func new_board() -> void: ## every morning: the best open rank twice, the one below twice, two from anywhere below
+	var t: int = s.rank; s.board = []; var seen: Array = s.jobs.map(job_key); for r: int in ([1, 1, 1, 1] if t == 1 else [t, t, t - 1, t - 1, randi_range(1, t), randi_range(1, t)]):
+		for i in 8:
+			var q := make_job(r, s.board.is_empty() and i == 0); var tx := job_key(q)
+			if tx not in seen: seen.append(tx); s.board.append(q); break
+func job(id: int) -> Dictionary:
+	for q: Dictionary in s.jobs: if q.id == id: return q
+	return {}
+func take_job(id: int) -> bool:
+	if s.jobs.size() >= Db.JOBS_MAX: toast.emit("最多同時接 %d 個任務，先完成或放棄一個" % Db.JOBS_MAX, "bad"); Sfx.play("deny"); return false
+	for q: Dictionary in s.board: if q.id == id: s.board.erase(q); s.jobs.append(q); changed.emit(); save_game(); return true
+	return false
+func drop_job(id: int) -> void: s.jobs.erase(job(id)); changed.emit(); save_game()
+func spare_rings(g: int, st: int) -> Array: var a: Array = s.rings.filter(func(r: Dictionary) -> bool: return r.g == g and r.st == st and r.id not in s.equip); a.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return Db.ring_value(x) < Db.ring_value(y)); return a
+func job_have(q: Dictionary) -> int: return mini(q.n, spare_rings(q.g, q.get("st", 0)).size() if q.kind == "ring" else q.got)
+func job_ready(q: Dictionary) -> bool: return not q.is_empty() and job_have(q) >= q.n
+func job_event(kind: String, key: String, mut := 0) -> void: ## something was caught or picked up
+	for q: Dictionary in s.jobs:
+		var hit: bool = (q.kind == "fish" and kind == "fish" and q.sp == key) or (q.kind == "junk" and kind == "junk" and q.get("k", key) == key) or (q.kind == "mut" and kind == "fish" and mut > 0 and q.get("ring", Db.FISH.get(key, {}).get("ring", 0)) == Db.FISH.get(key, {}).get("ring", 0))
+		if hit and q.got < q.n: q.got += 1; job_moved.emit(q)
+func finish_job(id: int) -> Dictionary: ## {} when it is not done yet
+	var q := job(id); if not job_ready(q): return {}
+	if q.kind == "ring": for r: Dictionary in spare_rings(q.g, q.get("st", 0)).slice(0, q.n): s.rings.erase(r)
+	s.jobs.erase(q); s.money += q.pay; s.jobs_done += 1; var out := {pay = q.pay, xp = 100 * q.rank * q.rank, up = false}; add_xp(out.xp)
+	if q.rank == s.rank and s.rank < Db.RANKS.size(): s.rank_n += 1; if s.rank_n >= Db.RANK_UP: s.rank += 1; s.rank_n = 0; out.up = true; s.board.append(make_job(s.rank, true))
+	changed.emit(); save_game(); return out
+
+# ---- 重生
+func can_reborn() -> bool: return s.lv >= Db.REBIRTH_LV
+func rebirth() -> bool: ## 200 LV become one 轉. Money, rings and tools are gone, houses and 渡劫果 stay
+	if not can_reborn(): return false
+	s.lv = maxi(1, s.lv - Db.REBIRTH_LV); s.xp = mini(s.xp, Db.xp_need(s.lv) - 1); s.turns += 1; s.reborn.append(int(Time.get_unix_time_from_system())); s.money = 0; s.rings = []; s.equip = []; s.fish = []; s.buff = {}; s.passed = []; s.starred = []
+	s.rods = [0]; s.rod = 0; s.boats = [0]; s.boat = 0; s.subs = []; s.sub = -1; s.spears = []; s.spear = -1; s.gear = {}; s.hp = max_hp(); changed.emit(); save_game(); return true
+
+# ---- 水族館
+func can_aqua() -> bool: return not s.aqua and s.turns > 0 and s.money >= Db.AQUA_PRICE
+func build_aqua() -> bool:
+	if not can_aqua(): return false
+	s.money -= Db.AQUA_PRICE; s.aqua = true; gain("aqua", 1); changed.emit(); save_game(); return true
+func tank_in(f: Dictionary) -> bool:
+	if not s.aqua or f not in s.fish: return false
+	if s.tank.size() >= Db.TANK_MAX: toast.emit("水族館滿了，最多 %d 隻，先放一隻回大海" % Db.TANK_MAX, "bad"); Sfx.play("deny"); return false
+	if f.ring: peel(f)
+	s.fish.erase(f); s.tank.append(f); changed.emit(); save_game(); return true
+func tank_out(f: Dictionary) -> void: s.tank.erase(f); changed.emit(); save_game() ## back into the sea
 func step_text() -> String: ## the next line of the work log
 	if s.rod < 0 or s.boat < 0: return "跟攤位的商人買魚竿（30 元）和小船（20 元）"
 	if s.caught == 0: return "從碼頭上船，開到水深 6 公尺以上，按「釣」下竿"
 	if s.rings.is_empty() and s.step < 1: return "把魚身上的魚環「剝離」下來"
 	if s.equip.is_empty() and s.step < 1: return "打開背包，把魚環裝備到自己身上"
 	if s.step < 1: s.step = 1
-	var n := [0, 0, 0]; for k: String in s.best: n[Db.FISH[k].layer - 1] += 1
+	var n := [0, 0, 0, 0]; for k: String in s.best: n[Db.FISH[k].layer - 1] += 1
 	if s.house == 0 and s.money >= Db.HOUSES[0].price and s.caught >= 3: return "有 200 元了，到小島西邊的空地蓋房子吧"
+	if s.jobs_done == 0 and s.jobs.is_empty() and s.caught >= 4: return "到小島西北邊的獵魚公會接任務"
+	for q: Dictionary in s.jobs: if job_ready(q): return "任務完成了，回獵魚公會領 %d 元" % q.pay
+	if s.lv >= Db.REBIRTH_LV and s.turns == 0: return "LV %d 了，獵魚公會的重生臺在等你" % Db.REBIRTH_LV
+	if s.turns > 0 and not s.aqua and s.money >= Db.AQUA_PRICE: return "有 %d 元了，到小島東邊蓋水族館吧" % Db.AQUA_PRICE
 	if s.deepest < 1.0: return "買潛水鏡和魚叉，水深 1 公尺以上按「潛」下潛" if not s.gear.has("mask") or s.spears.is_empty() else "水深 1 公尺以上按「潛」，用魚叉抓魚"
 	if n[0] < 5: return "找齊第一層的生物：%d／5 種" % n[0]
 	if s.trials == 0 and s.rings.any(func(r: Dictionary) -> bool: return not can_wear(r)): return "想提前戴上高級魚環，帶渡劫果到島頂的渡劫臺"
@@ -255,4 +323,6 @@ func step_text() -> String: ## the next line of the work log
 	if n[1] < 10: return "找齊第二層的生物：%d／10 種" % n[1]
 	if n[2] == 0: return "往更遠的黑色海面開，第三層從水深 1000 公尺開始"
 	if n[2] < 10: return "找齊第三層的生物：%d／10 種" % n[2]
-	return "第三層作業完成，合成更高級的魚環吧"
+	if n[3] == 0: return "再往外開，穿過濃霧，第四層從水深 1800 公尺開始"
+	if n[3] < 8: return "找齊第四層的生物：%d／8 種" % n[3]
+	return "第四層作業完成，合成更高級的魚環吧"

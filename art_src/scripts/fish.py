@@ -1,6 +1,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 from imgio import *
-import bpy, bmesh
+import bpy, bmesh, math, random
+TAU = math.tau
 R = os.path.join(os.path.dirname(__file__), '..', 'raw'); G = os.path.join(os.path.dirname(__file__), '..', '..', 'game', 'assets')
 M = dict(
  mackerel=dict(disp=(2576, 1093), scale=.74, tw=2048,
@@ -67,7 +68,30 @@ M = dict(
   lo=[(138,660),(230,1060),(270,1110),(380,1080),(500,1050),(650,1040),(700,1120),(830,1170),(980,1200),(1120,1170),(1250,1095),(1400,1080),(1600,1045),(1800,980),(1950,880),(2100,850),(2250,870),(2380,940),(2500,1030)]),
  bones=dict(disp=(2576, 1438), scale=.58, tw=2048, glow=[(1120,825,150),(427,645,14)], see=(800, .19, [(1120,825,172)]),
   up=[(128,880),(145,690),(190,640),(300,540),(450,450),(600,395),(700,385),(800,375),(900,340),(1100,320),(1300,345),(1500,385),(1700,450),(1900,560),(2000,610),(2120,620)],
-  lo=[(128,1000),(170,1050),(250,1072),(400,1040),(550,1040),(700,1040),(850,1090),(1000,1120),(1150,1130),(1300,1110),(1450,1060),(1600,990),(1750,910),(1900,830),(2000,805),(2120,805)]))
+  lo=[(128,1000),(170,1050),(250,1072),(400,1040),(550,1040),(700,1040),(850,1090),(1000,1120),(1150,1130),(1300,1110),(1450,1060),(1600,990),(1750,910),(1900,830),(2000,805),(2120,805)]),
+ # ---- fourth layer, 死音盲區 (設計稿 for 1.4.0). solid: a real model, the painting only gives the colours
+ swallower=dict(disp=(2576, 1438), scale=.74, tw=1536, glow=[(465,452,20)],
+  up=[(216,745),(262,480),(300,440),(360,405),(450,368),(640,330),(850,314),(1000,310),(1200,318),(1400,335),(1600,365),(1750,395),(1900,435),(2050,475),(2200,495),(2270,500)],
+  lo=[(216,800),(300,824),(480,834),(640,846),(700,920),(780,1040),(900,1150),(1050,1215),(1160,1233),(1300,1205),(1430,1130),(1560,990),(1650,850),(1710,730),(1800,700),(1950,650),(2100,605),(2200,612),(2270,620)]),
+ eyeel=dict(disp=(2576, 1438), scale=.84, tw=2048, glow=[(268,705,112)], gkey='red',
+  up=[(138,640),(165,560),(230,440),(330,370),(440,342),(560,352),(700,395),(850,455),(960,465),(1000,470),(1200,520),(1400,560),(1600,600),(1800,608),(2000,630),(2180,675),(2350,705),(2492,738)],
+  lo=[(138,800),(170,860),(210,950),(290,1020),(400,1055),(520,1058),(650,1020),(780,970),(950,950),(1150,925),(1350,895),(1480,875),(1650,840),(1850,790),(2050,755),(2200,750),(2350,748),(2492,746)]),
+ urchin=dict(disp=(1932, 1932), scale=.5, tw=1536, glow=[(0,0,1)], solid=True),
+ barrel=dict(disp=(2576, 1438), scale=.70, tw=1536, glow=[(505,420,74),(690,418,86)],
+  up=[(222,700),(250,590),(300,430),(400,310),(530,230),(700,190),(850,172),(1000,170),(1200,185),(1400,220),(1560,265),(1700,340),(1830,470),(1950,540),(2060,555),(2130,570)],
+  lo=[(222,900),(240,960),(300,1020),(420,1080),(560,1125),(750,1150),(950,1165),(1100,1160),(1250,1135),(1400,1090),(1560,1040),(1700,960),(1850,870),(1950,845),(2060,850),(2130,860)]),
+ sail=dict(disp=(2576, 1438), scale=.78, tw=2048, glow=[(728,837,26)],
+  up=[(48,853),(300,846),(560,833),(680,800),(760,745),(860,690),(960,660),(1100,655),(1250,672),(1400,695),(1600,730),(1800,765),(1950,790),(2060,800),(2130,810)],
+  lo=[(48,874),(300,882),(490,884),(512,986),(640,980),(760,1010),(880,1025),(1040,1030),(1250,1022),(1450,1005),(1600,980),(1800,930),(1950,900),(2060,888),(2130,895)]),
+ pelican=dict(disp=(2576, 1438), scale=.72, tw=2048, glow=[(2448,706,24)], gkey='gold', hole=[(2380,630,2560,790)], keepc=[(2448,706,21)], keepb=[(2380,655,2436,725)],
+  up=[(146,640),(170,500),(230,370),(330,250),(480,165),(640,135),(760,155),(900,190),(1010,260),(1100,380),(1190,500),(1207,612),(1400,630),(1550,650),(1680,700),(1760,785),(1850,838),(1930,812),(2020,712),(2110,682),(2200,730),(2260,747),(2320,700),(2390,675),(2470,700)],
+  lo=[(146,700),(170,880),(230,1040),(330,1170),(450,1245),(560,1310),(720,1330),(850,1310),(1000,1230),(1100,1090),(1180,980),(1217,822),(1300,805),(1400,765),(1520,735),(1640,755),(1720,808),(1800,866),(1880,878),(1960,850),(2040,752),(2120,706),(2200,764),(2270,768),(2340,725),(2400,690),(2470,720)]),
+ loosejaw=dict(disp=(2576, 1438), scale=.74, tw=1536, glow=[(680,592,46),(938,573,32)],
+  up=[(236,700),(318,480),(400,420),(500,390),(660,375),(800,390),(950,420),(1150,430),(1350,460),(1550,500),(1800,545),(1970,562),(2130,620),(2250,652),(2340,660),(2380,655)],
+  lo=[(236,1050),(290,1100),(350,1110),(480,1070),(620,1020),(750,950),(880,900),(1000,878),(1200,875),(1400,878),(1600,868),(1800,845),(1970,800),(2130,755),(2250,745),(2340,745),(2380,740)]),
+ scope=dict(disp=(2576, 1438), scale=.66, tw=1536, glow=[(218,560,34),(381,551,38)],
+  up=[(166,560),(180,490),(240,485),(340,475),(480,470),(600,430),(760,408),(920,412),(1060,440),(1240,520),(1400,570),(1560,620),(1670,640),(1740,620),(1790,650)],
+  lo=[(166,610),(240,630),(262,980),(300,1018),(400,1030),(520,1020),(700,985),(850,940),(1000,900),(1150,845),(1280,800),(1450,760),(1600,740),(1700,735),(1760,745),(1790,740)]))
 def poisson(mask, it=2600):
     u = np.zeros(mask.shape); w = 1.94; yy, xx = np.mgrid[0:mask.shape[0], 0:mask.shape[1]]; m = mask.copy(); m[0] = m[-1] = False; m[:, 0] = m[:, -1] = False
     cb = [m & ((yy+xx) % 2 == i) for i in (0, 1)]
@@ -76,6 +100,26 @@ def poisson(mask, it=2600):
             n = np.zeros_like(u); n[1:-1, 1:-1] = u[:-2, 1:-1]+u[2:, 1:-1]+u[1:-1, :-2]+u[1:-1, 2:]
             u = np.where(c, u+w*((n+4)/4-u), u)
     return np.sqrt(np.maximum(u, 0)/2)
+def urchin(name, q, crop):  # a real ball with real spines; the painting only gives the colours
+    from mathutils import Vector; x0, y0, w, h = crop; rn = random.Random(5); uvp = lambda x, y: ((x*q-x0)/w, 1-(y*q-y0)/h); bm = bmesh.new(); lay = bm.loops.layers.uv.new('UVMap'); cl = bm.verts.layers.float_color.new('Color')
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1)
+    for v in bm.verts:
+        u = v.co.normalized(); k = 1+.018*math.sin(math.atan2(u.y, u.x)*10)*(1-u.z*u.z)+rn.uniform(-.006, .006); v.co = Vector((u.x*.262*k, u.y*.262*k, u.z*.205*k)); v[cl] = (1, 1 if u.y < 0 else 0, .8, 1)
+    for f in bm.faces:
+        f.smooth = True
+        for l in f.loops: c = l.vert.co; l[lay].uv = uvp(965+c.x/.262*400, 985-c.z/.205*300)
+    n = 190; base = (640, 952); tip = (130, 846)
+    for i in range(n):  # evenly spread directions
+        z = 1-2*(i+.5)/n; a = i*2.39996+rn.uniform(-.15, .15); r = math.sqrt(1-z*z); d = Vector((math.cos(a)*r, math.sin(a)*r, z)).normalized(); L = rn.uniform(.13, .245)*(1.0 if z > -.6 else .55); o = Vector((d.x*.252, d.y*.252, d.z*.196)); s = d.cross(Vector((0, 0, 1)) if abs(d.z) < .9 else Vector((1, 0, 0))).normalized(); t = d.cross(s); d = (d+Vector((rn.uniform(-.16, .16), rn.uniform(-.16, .16), rn.uniform(-.1, .2)))).normalized(); R = .0125; rows = []
+        for u, k in ((0, 1.25), (.10, 1.0), (.55, .66), (1, .05)):
+            row = [bm.verts.new(o+d*L*u+(s*math.cos(TAU*e/5)+t*math.sin(TAU*e/5))*R*k) for e in range(5)]; rows.append((u, row))
+            for v in row: v[cl] = (.55, 1 if d.y < 0 else 0, .2, 1)
+        for (u0, A), (u1, Bq) in zip(rows, rows[1:]):
+            for e in range(5):
+                f = bm.faces.new([A[e], A[(e+1) % 5], Bq[(e+1) % 5], Bq[e]]); f.smooth = True
+                for l, u in zip(f.loops, (u0, u0, u1, u1)): l[lay].uv = uvp(base[0]+(tip[0]-base[0])*u*.94, base[1]+(tip[1]-base[1])*u*.94)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); me.color_attributes.active_color = me.color_attributes['Color']; print(name, 'tris', sum(len(p.vertices)-2 for p in me.polygons))
+    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.ops.export_scene.gltf(filepath=f'{G}/models/fish_{name}.glb', use_selection=True, export_materials='NONE', export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_yup=True)
 def build(name):
     P = M[name]; a = load(f'{R}/fish_{name}.jpg')[..., :3]; H, W = a.shape[:2]; q = W/P['disp'][0] if 'disp' in P else 1; yy, xx = np.mgrid[0:H, 0:W]; xx = xx/q; yy = yy/q
     inb = lambda b: (xx >= b[0]) & (yy >= b[1]) & (xx < b[2]) & (yy < b[3])
@@ -89,7 +133,7 @@ def build(name):
         cut = np.any([inb(b) for b in P['hole']], 0); ok = np.any([(xx-c[0])**2+(yy-c[1])**2 < c[2]**2 for c in P['keepc']]+[inb(b) & (key < .45) for b in P['keepb']], 0); al = np.where(cut, np.where(ok, np.maximum(al, ok*1.), 0), al)
     gl = np.zeros((H, W), np.float32)
     for c in P.get('glow', []): gl = np.maximum(gl, np.clip((c[2]-np.sqrt((xx-c[0])**2+(yy-c[1])**2))/6+.5, 0, 1))
-    if 'gkey' in P: gl = np.maximum(gl, (al > .5)*np.clip(((np.minimum(a[..., 1], a[..., 2])-a[..., 0]-.22)/.12 if P['gkey'] == 'blue' else (a[..., 0]-np.maximum(a[..., 1], a[..., 2])-.50)/.15), 0, 1)*(a[..., 2] > (.45 if P['gkey'] == 'blue' else 0)))
+    if 'gkey' in P: gl = np.maximum(gl, (al > .5)*np.clip(((np.minimum(a[..., 1], a[..., 2])-a[..., 0]-.22)/.12 if P['gkey'] == 'blue' else ((a[..., 0]-a[..., 2]-.34)/.15 if P['gkey'] == 'gold' else (a[..., 0]-np.maximum(a[..., 1], a[..., 2])-.50)/.15)), 0, 1)*(a[..., 2] > (.45 if P['gkey'] == 'blue' else 0)))
     # drop specks far from the animal: keep pixels connected (coarsely) to the large mass
     big = blur((al > .5).astype(np.float32), 14) > .02; al *= big
     ys, xs = np.where(al > .5); pad = 10; y0, y1, x0, x1 = max(ys.min()-pad, 0), min(ys.max()+pad, H), max(xs.min()-pad, 0), min(xs.max()+pad, W)
@@ -108,6 +152,7 @@ def build(name):
     tex = resize(np.concatenate([fill, at[..., None]], -1), tw, th); save(f'{G}/textures/fish_{name}.png', tex)
     lum = tex[..., :3].mean(-1); hp = blur(lum, .8)-blur(lum, 6); hh = hp*1.6+(blur(lum, 5)-blur(lum, 30))*.5
     nm = normal_from_height(hh*7, 1., False); nm[..., 2] = resize(gl[y0:y1, x0:x1], tw, th) if 'glow' in P else nm[..., 2]; save(f'{G}/textures/fish_{name}_n.png', resize(nm, tw//2, th//2))
+    if P.get('solid'): return urchin(name, W/P['disp'][0], (x0, y0, w, h))
     # thickness field on coarse grid
     gw = 230; gh = int(gw*h/w); A = resize(al, gw, gh); mask = A > .5
     if 'up' in P:

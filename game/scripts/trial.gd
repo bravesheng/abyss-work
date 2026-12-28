@@ -23,11 +23,11 @@ const LATE := 0.11 ## a tap this late still counts
 const HURT := {perfect = 0.12, good = 0.42, early = 0.78, miss = 1.0}
 const LOAD := 1.9 ## with no taps and an evenly matched fruit the lightning is 1.9 times what the body can take
 
-static func odds(g: int, lv: int, k: int) -> Array: ## what the altar page says about a fruit: [text, colour]
-	var x := Db.storm(g, lv) / float(Db.FRUITS[k].ward)
+static func odds(g: int, lv: int, k: int, st := 0) -> Array: ## what the altar page says about a fruit: [text, colour]
+	var x := Db.storm(g, lv, st) / float(Db.FRUITS[k].ward)
 	return ["很穩，漏擋幾下也沒關係", Color("#1d8a6e")] if x <= 0.5 else (["夠用，每一下都要擋到", Color("#157a8c")] if x <= 1.0 else (["很危險，幾乎每一下都要完美", Color("#c0701c")] if x <= 2.2 else ["幾乎擋不住，換一顆更高級的吧", Ui.RED]))
 func setup(pl: Player, r: Dictionary, k: int) -> void:
-	p = pl; world = p.world; ring = r; fruit = k; var lv: int = Game.s.lv; ratio = Db.storm(r.g, lv) / float(Db.FRUITS[k].ward); total = Db.bolts(r.g, lv); col = Color(Db.FRUITS[k].c); rcol = Color(Db.RINGS[r.g - 1].a).lerp(Color(Db.RINGS[r.g - 1].b), 0.35); if r.g in [4, 15]: rcol = Color(Db.RINGS[r.g - 1].e)
+	p = pl; world = p.world; ring = r; fruit = k; var lv: int = Game.s.lv; ratio = Db.storm(r.g, lv, r.st) / float(Db.FRUITS[k].ward); total = Db.bolts(r.g, lv, r.st); col = Color(Db.FRUITS[k].c); rcol = Color(Db.RINGS[r.g - 1].a).lerp(Color(Db.RINGS[r.g - 1].b), 0.35); if r.g in [4, 15]: rcol = Color(Db.RINGS[r.g - 1].e)
 	p.trial = self; p.velocity = Vector3.ZERO; p.run = false; p.global_position = AT; p.face = 0.0; p.rig.rotation.y = 0.0; p.rig.mode = "eat"; p.rig.speed = 0.0
 	held = Mats.model("fruit%d" % (k + 1)); held.scale = Vector3.ONE * 0.24; p.rig.hand.add_child(held); held.position = Vector3(0, -0.05, -0.05)
 	vortex = MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(190, 190); vortex.mesh = pm; vortex.material_override = Mats.make("vortex", {noise_t = Mats.noise, col = rcol}); vortex.position = AT + Vector3(0, 40, 0); vortex.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(vortex)

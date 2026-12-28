@@ -19,7 +19,7 @@ func _seek() -> void:
 	var b := p.boat.position; var out := Vector3(b.x, 0, b.z).normalized()
 	for i in 30:
 		var a := p.boat.yaw + randf_range(-0.8, 0.8); var d := Vector3(-sin(a), 0, -cos(a)); if i > 12: d = out.rotated(Vector3.UP, randf_range(-0.7, 0.7))
-		var c := b + d * randf_range(75.0, 125.0); if Vector2(c.x, c.z).length() < Sea.EDGE - 15.0 and Sea.depth(c.x, c.z) >= Db.FISH.echo.d[0]: appear(Vector3(c.x, 0, c.z)); return
+		var c := b + d * randf_range(75.0, 125.0); if Vector2(c.x, c.z).length() < Sea.TIDE - 15.0 and Sea.depth(c.x, c.z) >= Db.FISH.echo.d[0]: appear(Vector3(c.x, 0, c.z)); return
 	next = 5.0
 func _process(dt: float) -> void:
 	if world.under or p.dive: return
@@ -29,7 +29,7 @@ func _process(dt: float) -> void:
 	t += dt; var to := position - p.boat.position; to.y = 0.0; var dist := to.length()
 	match state:
 		"none":
-			if Sea.depth(p.boat.position.x, p.boat.position.z) >= 1300.0: next -= dt
+			var here_ := Sea.depth(p.boat.position.x, p.boat.position.z); if here_ >= 1300.0 and here_ < 1800.0: next -= dt
 			if next <= 0.0 and p.fishing.state == "idle": _seek()
 		"call":
 			var y := Sea.height(position.x, position.z); fig.position.y = y - 0.10 + sin(t * 1.3) * 0.12; fig.rotation = Vector3(sin(t * 0.9) * 0.10, atan2(to.x, to.z), sin(t * 1.1) * 0.16); if arm: arm.rotation.z = sin(t * 5.2) * 0.55 + 0.10

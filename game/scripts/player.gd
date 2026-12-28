@@ -13,6 +13,7 @@ var run := false
 var fishing: Fishing
 var dive: Dive ## set while under water
 var trial: Trial ## set while 渡劫
+var tag: Label3D ## 1轉 56 LV over the head, once reborn
 var rings: Array[RingFx] = []
 var ring_show := 0.0
 var _vy := 0.0; var _cpos := Vector3.ZERO; var _clook := Vector3.ZERO; var _snap := true; var _dist := 4.4; var _step := 0.0; var _air := 0.0; var _swim := false
@@ -21,7 +22,7 @@ const RUN := 6.4
 func setup(w: World, h: Hud) -> void:
 	world = w; hud = h; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.28; s.height = 1.45; c.shape = s; c.position.y = 0.73; add_child(c); floor_max_angle = deg_to_rad(50); floor_snap_length = 0.35
 	rig = Rig.new(); add_child(rig); rig.setup("player"); cam = Camera3D.new(); cam.fov = 60.0; cam.near = 0.08; cam.far = 2800.0; add_child(cam); cam.top_level = true; cam.make_current(); fishing = Fishing.new(); add_child(fishing); fishing.setup(self); fishing.lure = Lure.new(); w.add_child(fishing.lure); fishing.lure.setup(self)
-	position = Vector3(0.6, Sea.ground(0.6, 14.0) + 0.1, 14.0); Game.changed.connect(refresh); refresh()
+	position = Vector3(0.6, Sea.ground(0.6, 14.0) + 0.1, 14.0); Game.changed.connect(refresh); tag = Label3D.new(); tag.font = Ui.bold(); tag.font_size = 72; tag.outline_size = 22; tag.pixel_size = 0.0028; tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.modulate = Color("#fff3c4"); tag.outline_modulate = Color(0.02, 0.09, 0.13, 0.9); tag.position.y = 1.86; tag.visible = false; add_child(tag); refresh()
 func stand() -> Vector3: ## where the angler works on this hull
 	var v: Vector3 = Db.BOATS[boat.kind].stand; if boat.kind >= 2: v.x *= fishing.hand
 	return v
@@ -42,6 +43,7 @@ func end_dive() -> void: ## the boat comes over to pick the diver up
 	if not aboard: global_position = Vector3(at.x, -0.95, at.z); _vy = 0.0
 	Sfx.play("splash"); Game.save_game()
 func refresh() -> void:
+	tag.text = "%d轉 %dLV" % [Game.s.turns, Game.s.lv]
 	if Game.s.boat >= 0 and (boat == null or boat.kind != Game.s.boat):
 		if boat == null: boat = Boat.new(); world.add_child(boat); boat.setup(Game.s.boat, world); boat.moor()
 		else: boat.setup(Game.s.boat, world); if not aboard: boat.moor()
@@ -68,6 +70,9 @@ func context() -> Dictionary: ## the single contextual action offered by the HUD
 	if near(World.STALL, 4.6): return {id = "shop", text = "和商人交談"}
 	if near(World.ALTAR, 2.5) and global_position.y > World.ALTAR.y - 0.6: return {id = "altar", text = "渡劫"}
 	if near(World.DOOR, 2.7) and absf(global_position.y - World.DOOR.y) < 1.6: return {id = "house", text = "回家" if Game.s.house > 0 else "看看空地"}
+	if near(World.desk(), 2.3) and absf(global_position.y - World.GUILD.y) < 1.6: return {id = "guild", text = "接任務"}
+	if near(World.reborn_at(), 2.8) and absf(global_position.y - World.GUILD.y) < 1.8: return {id = "reborn", text = "重生臺"}
+	if near(World.aqua_door(), 2.6) or (not Game.s.aqua and near(World.AQUA, 4.6)): return {id = "aqua", text = "水族館" if Game.s.aqua else "看看空地"}
 	if near(World.CAMP, 2.9): return {id = "cook", text = "煮魚"}
 	return {}
 func act(id: String) -> void:
@@ -82,7 +87,7 @@ func act(id: String) -> void:
 				var o := -Vector3(boat.position.x, 0, boat.position.z).normalized(); var p := boat.position
 				for i in 60: p += o * 0.35; if Sea.depth(p.x, p.z) < 0.1: break
 				global_position = Vector3(p.x, Sea.ground(p.x, p.z) + 0.15, p.z)
-		"shop", "cook", "altar", "house": hud.open_panel(id)
+		"shop", "cook", "altar", "house", "guild", "reborn", "aqua": hud.open_panel(id)
 func _physics_process(dt: float) -> void:
 	if aboard or dive or trial: return
 	var st := hud.stick(); var b := Basis(Vector3.UP, yaw); var dir := b * Vector3(st.x, 0, st.y); var k := minf(st.length(), 1.0); var dep := Sea.depth(position.x, position.z); var surf := Sea.height(position.x, position.z)
@@ -103,6 +108,7 @@ func _physics_process(dt: float) -> void:
 		_step += dt * (5.5 + sp * 1.15) / PI
 		if _step > 1.0: _step -= 1.0; Sfx.play("step_wood" if absf(position.x) < 1.2 and position.z > World.DOCK_Z - 0.5 else ("step_water" if position.y < 0.05 else ("step_sand" if position.y < 1.5 else "step_grass")), 0.55)
 func _process(dt: float) -> void:
+	tag.visible = Game.s.turns > 0 and trial == null and dive == null and fishing.state == "idle"
 	if trial: _rings(dt); return
 	var lk := hud.take_look(); yaw = wrapf(yaw - lk.x * 0.0042, -PI, PI); pitch = clampf(pitch - lk.y * 0.0032, -1.05 if dive == null else -1.35, 0.42 if dive == null else 1.15)
 	if dive:

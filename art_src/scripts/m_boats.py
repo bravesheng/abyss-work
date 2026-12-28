@@ -73,7 +73,8 @@ def boat3():
         for y in (-1.6, .1, 1.6): b.lathe([(.10, 0), (.19, .05), (.10, .1), (.07, .05), (.10, 0)], (sd*1.27, y, -.12), (0, 90, 0), color='#23282c', seg=16)
     rope_coil(b, (-.4, 2.05, .02), .2, 5); finish('boat3', b, dist=.8, ang=45)
 def rods():
-    for i, (gr, bl, wr, me, ln) in enumerate((('#a9713f', '#c99a4e', '#7a3f2a', '#8a6a3a', 2.3), ('#2b333c', '#d9e6e4', '#1f8f86', '#c6ccd0', 2.5), ('#23282c', '#23282c', '#d93f3a', '#e2e6e8', 2.6), ('#3a2a5a', '#101a2c', '#f0c64a', '#f0c64a', 2.7))):
+    for i, (gr, bl, wr, me, ln) in enumerate((('#a9713f', '#c99a4e', '#7a3f2a', '#8a6a3a', 2.3), ('#2b333c', '#d9e6e4', '#1f8f86', '#c6ccd0', 2.5), ('#23282c', '#23282c', '#d93f3a', '#e2e6e8', 2.6), ('#3a2a5a', '#101a2c', '#f0c64a', '#f0c64a', 2.7),
+     ('#cfc6ae', '#efe9d6', '#5f8f8a', '#8f9aa0', 2.75), ('#1d2430', '#2a3440', '#58e6ff', '#9fb4c0', 2.8), ('#3a1218', '#a8202c', '#ff8a5a', '#d9d2d0', 2.85), ('#5a3a10', '#e0a52a', '#7a1f24', '#ffe08a', 2.9), ('#10203a', '#1f5fd9', '#ffc845', '#ffc845', 2.95), ('#0c0b10', '#17151d', '#ffcf5a', '#e8b84a', 3.0))):
         reset(); b = B('Rod')
         b.lathe([(0, -.02), (.022, -.02), (.024, .0), (.017, .03), (.0155, .2), (.019, .25), (.0135, .28)], (0, 0, 0), (-90, 0, 0), color=gr, mat='wood' if i == 0 else 'cloth', seg=14)
         b.lathe([(.0135, .28), (.013, .36), (.0175, .40), (.0165, .52), (.010, .55)], (0, 0, 0), (-90, 0, 0), color=gr, mat='wood' if i == 0 else 'cloth', seg=14)
@@ -87,6 +88,11 @@ def rods():
         b.lathe([(.0, 0), (.036, 0), (.036, .006), (.025, .01), (.025, .042), (.036, .046), (.036, .052), (0, .056)], (0, .302, -.092), (-90, 0, 0), color=me, mat='metal', seg=22); b.lathe([(.026, .011), (.031, .013), (.031, .039), (.026, .041)], (0, .302, -.092), (-90, 0, 0), color='#e9f4f2', mat='vcol', seg=20)
         b.tube([(.036*math.cos(a), .33+.03*math.sin(a*1.0), -.092+.044*math.sin(a)) for a in np.linspace(0, math.pi, 12)], .0024, me, 'metal', seg=5)
         b.tube([(-.03, .275, -.092), (-.062, .275, -.092), (-.066, .31, -.092)], .0045, me, 'metal', seg=7); b.ball(.0125, (-.080, .312, -.092), (1.3, 1, 1), wr, sub=2)
+        if i > 3:  # 1.4.0: collars, a counterweight and a small 魚環 around the grip, lit on the last ones
+            gm = 'glow' if i in (5, 8, 9) else 'gold'
+            for q in range(i-2): b.lathe([(.0145, .60+.05*q-.004), (.0175, .60+.05*q), (.0145, .60+.05*q+.004)], (0, 0, 0), (-90, 0, 0), color=wr, mat=gm, seg=12)
+            b.lathe([(0, -.075), (.016, -.065), (.027, -.045), (.020, -.02), (0, -.018)], (0, 0, 0), (-90, 0, 0), color=me, mat='gold' if i > 6 else 'metal', seg=14); b.tube([(math.cos(a)*.034, .245, math.sin(a)*.034) for a in np.linspace(0, 2*math.pi, 25)[:-1]], .0045, wr, gm, seg=6, closed=True)
+            if i > 7: [b.tube([(math.cos(a+u*5)*(.014*(1-u*.6)), .56+u*1.1, math.sin(a+u*5)*(.014*(1-u*.6))) for u in np.linspace(0, 1, 30)], .0016, wr, gm, seg=4) for a in (0, 2.09, 4.19)]
         finish(f'rod{i+1}', b, floor=None, dist=.1, ang=50)
 # ---- boats 4-10 (設計稿/深淵作業設計稿 2.jpeg: 船新增 7 個等級) : same hull generator, taller and richer superstructures
 def deck(b, P, L, z, c, n, t1=.9, mat='wood'):
