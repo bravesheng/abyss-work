@@ -25,8 +25,8 @@ var body: Node3D; var rig: Rig; var gun: Node3D; var bolt: Node3D; var line: Mes
 var _S := {}; var _hit := {}; var _from := Vector3.ZERO; var _to := Vector3.ZERO; var _cool := 0.0; var _cell := Vector2i(99999, 0); var _face := PI; var _tilt := 0.0; var _cp := Vector3.ZERO; var _cl := Vector3.ZERO; var _snap := true; var _warn := 0.0; var _breath := 1.5; var _dread := 18.0; var _cry := 2.0; var _dark := 0.0; var _d0 := 6.0; var _mesh := {}; var _next := 0.0; var _inext := 0.5; var _layer := -1; var _said := {}; var _eye := Vector3.ZERO ## point the camera orbits: things in front of it are mid-screen
 const DIVER := 4.4
 const LIGHT_AT := {bones = Vector3(-0.06, 0.0, 0.14), barrel = Vector3(-0.28, 0.16, 0.14), loosejaw = Vector3(-0.28, 0.02, 0.14), pelican = Vector3(-0.40, 0.0, 0.10)}
-const DIM := {ghost = 0.40, bones = 0.55, isopod = 0.60, eyeel = 0.60, scope = 0.22, urchin = 0.80, swallower = 0.52, barrel = 0.50, sail = 0.52, pelican = 0.50, loosejaw = 0.52} ## pale skins would burn out in the lamps
-const RIM := {ghost = 0.16, bones = 0.12, isopod = 0.26, eyeel = 0.24, scope = 0.10, urchin = 0.30, swallower = 0.30, barrel = 0.30, sail = 0.36, pelican = 0.30, loosejaw = 0.36}
+const DIM := {ghost = 0.40, bones = 0.55, isopod = 0.60, eyeel = 0.60, scope = 0.34, urchin = 0.80, swallower = 0.52, barrel = 0.50, sail = 0.38, pelican = 0.30, loosejaw = 0.36} ## pale skins would burn out in the lamps
+const RIM := {ghost = 0.16, bones = 0.12, isopod = 0.26, eyeel = 0.24, scope = 0.12, urchin = 0.30, swallower = 0.30, barrel = 0.30, sail = 0.16, pelican = 0.13, loosejaw = 0.16}
 func _me() -> float: return tug.me if tug else 0.0
 func _sg() -> float: return tug.surge if tug else 0.0
 func depth() -> float: return -pos.y
@@ -80,7 +80,7 @@ func _load_beds() -> void:
 		for mi in Mats.find_meshes(r):
 			var n := String(mi.name) if f != "rocks" else "Rock%d" % i; i += 1; if f == "plants" and n != "Kelp" or f == "rocks" and i > 2: continue
 			var m: Mesh = mi.mesh.duplicate(); for q in m.get_surface_count(): var mt := m.surface_get_material(q); m.surface_set_material(q, Mats.lib.get("rock" if f == "rocks" else ("leaf" if f == "plants" else (mt.resource_name if mt else "vcol")), Mats.lib.vcol))
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = 90; mm.visible_instance_count = 0; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-4000, -3000, -4000), Vector3(8000, 3100, 8000)); beds.add_child(o); _mesh[n] = mm
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m; mm.instance_count = 90; mm.visible_instance_count = 0; var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.custom_aabb = AABB(Vector3(-4200, -3600, -4200), Vector3(8400, 3700, 8400)); beds.add_child(o); _mesh[n] = mm
 		r.free()
 func _fill_beds() -> void:
 	var c := Vector2i(floori(pos.x / 10.0), floori(pos.z / 10.0)); var near := pos.y - Sea.floor_y(pos.x, pos.z) < 70.0; beds.visible = near; if c == _cell or not near: return

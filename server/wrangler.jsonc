@@ -1,0 +1,11 @@
+// How the server is set up in Cloudflare. The code that changes the 公告 is a secret named NEWS_CODE and is not written down here.
+{
+	"name": "abyss-work",
+	"main": "worker.js",
+	"compatibility_date": "2026-12-31",
+	"workers_dev": true,
+	"preview_urls": false,
+	"placement": { "region": "aws:ap-east-1" }, // next to the database in Hong Kong
+	"d1_databases": [{ "binding": "DB", "database_name": "abyss-work", "database_id": "93a608d7-373e-480e-a21e-90aeca223af2" }],
+	"observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } } // errors only, no addresses and no names
+}

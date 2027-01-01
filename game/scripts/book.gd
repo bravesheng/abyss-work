@@ -20,6 +20,8 @@ var acts: HBoxContainer
 var foot_l: Label
 var foot_b: HBoxContainer
 var money_l: Label
+var title_l: Label
+var scale_k := Vector2.ONE ## smaller pages for short messages
 var _shown := ""
 var _closing := false
 const TOP := 0.118
@@ -33,11 +35,11 @@ func empty_text() -> String: return "這一頁還是空的"
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; Ui.full(self); mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new(); dim.color = Color(0.0, 0.035, 0.06, 0.62); Ui.full(dim); add_child(dim); dim.modulate.a = 0.0; create_tween().tween_property(dim, "modulate:a", 1.0, 0.18)
-	var v := get_viewport_rect().size; var h := minf(v.y - 70.0, 1130.0); var w := minf(v.x - 110.0, h * 1.68); area = Vector2(w, h)
+	var v := get_viewport_rect().size; var h := minf(v.y - 70.0, 1130.0); var w := minf(v.x - 110.0, h * 1.68); w *= scale_k.x; h *= scale_k.y; area = Vector2(w, h)
 	sheet = Control.new(); sheet.size = area; sheet.position = (v - area) * 0.5; sheet.pivot_offset = area * 0.5; add_child(sheet)
 	var sh := Panel.new(); var sb := Ui.box(Ui.PAPER, Color.TRANSPARENT, 0, 14); sb.shadow_color = Color(0, 0.02, 0.04, 0.5); sb.shadow_size = 34; sb.shadow_offset = Vector2(0, 16); sh.add_theme_stylebox_override("panel", sb); Ui.full(sh); sheet.add_child(sh)
 	var pp := Ui.tex("res://assets/ui/paper.png", Vector2.ZERO, TextureRect.STRETCH_SCALE); Ui.full(pp); sheet.add_child(pp)
-	var tl := Ui.lab(title, 46, Ui.INK, true); tl.position = Vector2(w * 0.045, h * TOP - 84.0); sheet.add_child(tl)
+	title_l = Ui.lab(title, 46, Ui.INK, true); title_l.position = Vector2(w * 0.045, h * TOP - 84.0); sheet.add_child(title_l)
 	money_l = Ui.lab("", 34, Ui.INK, true); money_l.size = Vector2(420, 50); money_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; money_l.position = Vector2(w - 590.0, h * TOP - 74.0); sheet.add_child(money_l)
 	var x := Ui.btn("✕", "line", close, 36); x.custom_minimum_size = Vector2(92, 76); x.position = Vector2(w - 128.0, h * TOP - 92.0); sheet.add_child(x)
 	build(); Game.changed.connect(refresh); refresh()
@@ -65,7 +67,7 @@ func pick(k: Variant) -> void: sel = k; refresh()
 
 func refresh() -> void:
 	if _closing: return
-	money_l.text = "%d 元" % Game.s.money if Game.active else ""
+	money_l.text = "%s 元" % Db.cash(Game.s.money) if Game.active else ""
 	if tab_box:
 		for i in tab_box.get_child_count():
 			var b: Button = tab_box.get_child(i); var on := i == tab; var st := Ui.box(Ui.INK if on else Color(Ui.PAPER2, 0.85), Ui.INK, 3, 10, 12)

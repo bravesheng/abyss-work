@@ -101,16 +101,24 @@ def h7():  # 深海王宮
     house_deck(b, 5.4, d/2+.05, d/2+1.75, .16, '#53607f'); b.box((5.6, 1.9, .18), (0, d/2+.92, 2.66), color='#24345a', bevel=.03, seg=1); b.box((5.7, .12, .10), (0, d/2+1.86, 2.68), color='#e8b25a', mat='gold', bevel=.02, seg=1); [b.lathe([(0, 0), (.07, 0), (.05, .10), (.08, .22), (.04, .40), (0, .44)], (-2.6+.40*k, d/2+1.72, 2.76), color='#e8b25a', mat='gold', seg=8) for k in range(14)]
     for s in (-1, 1): b.lathe([(0, 0), (.30, 0), (.30, .5), (.24, .56), (0, .56)], (s*1.75, d/2+2.25, 0), color='#33466e', mat='rock', seg=12); b.ball(.24, (s*1.75, d/2+2.25, .82), color='#8ff0ff', mat='glow', sub=3); b.tube([(s*1.75+math.cos(a)*.30, d/2+2.25, .82+math.sin(a)*.30) for a in np.linspace(0, 2*P, 25)[:-1]], .025, '#e8b25a', 'gold', seg=6, closed=True)
     [house_lamp(b, F[0], s*.82, 1.95) for s in (-1, 1)]; [b.box((2.0, .34, .12), (0, d/2+1.90+.3*k, .10-.09*k), color='#8f9ab8', mat='rock', bevel=.03, seg=1) for k in range(2)]; finish('house7', b, floor=0, dist=1., ang=35)
-def eye():  # 人眼球: a clean glass-like ball that looks along +Y
-    reset(); b = B('Eye'); R = .5; ir = ('#5f8fa8', '#2f5a72'); nr = [(rnd.uniform(0, 2*P), rnd.uniform(.5, 1.25), rnd.uniform(3, 7)) for _ in range(9)]
+def eye():  # 人眼球: a wet ball with raised red veins all over (more of them since 1.5.0) that looks along +Y
+    reset(); b = B('Eye'); R = .5
     def cf(c):
         u = c.normalized(); an = math.acos(max(-1, min(1, u.z))); az = math.atan2(u.y, u.x)
-        if an < .205: return hexc('#050608')
-        if an < .442: k = .5+.5*math.sin(az*16+math.sin(az*7)*2); return tuple(Vector(hexc('#9fd2e2')).lerp(Vector(hexc('#24566e')), k*.75+.25*(an-.2)/.24))
-        if an < .49: return hexc('#1b2f3a')
-        v = min(abs(math.sin((az-a+.16*math.sin(an*f))*.5))*math.sin(an) for a, s, f in nr); t = max(0, 1-v/.05)*min(1, max(0, (an-.62)/.9)); return tuple(Vector(hexc('#efe9dc')).lerp(Vector(hexc('#c0453c')), min(.8, t*.8+.22*max(0, (an-1.6)/1.5))))
-    A = [0, .1, .20, .21, .26, .32, .38, .435, .447, .485, .50, .62, .78, .95, 1.12, 1.3, 1.5, 1.7, 1.95, 2.25, 2.6, 2.9, P]; b.lathe([(R*math.sin(a) if 0 < a < P else 0, R*math.cos(a)) for a in A[::-1]], rot=(-90, 0, 0), color='#ffffff', mat='wet', seg=64, cf=cf); b.lathe([(.225, .455), (.17, .515), (.09, .545), (0, .553)], rot=(-90, 0, 0), color='#ffffff', mat='glass', seg=26)
-    b.tube([(0, -.46, 0), (.02, -.60, -.01), (.05, -.74, -.04), (.04, -.86, -.10)], [.075, .06, .045, .02], '#b8897a', 'wet', seg=9); finish('junk_eye', b, floor=None, dist=.3, ang=60)
+        if an < .175: return hexc('#050608')
+        if an < .442: k = .5+.5*math.sin(az*16+math.sin(az*7)*2); return tuple(Vector(hexc('#a8c6c8')).lerp(Vector(hexc('#2c5560')), k*.75+.25*(an-.2)/.24))
+        if an < .49: return hexc('#3a2426')
+        q = .5+.5*math.sin(az*5+2*math.sin(an*4)); return tuple(Vector(hexc('#e9dccb')).lerp(Vector(hexc('#c9685f')), min(.9, .42*math.exp(-(an-.49)*6)+.20*q*min(1, (an-.49)*2)+.60*max(0, (an-1.0)/1.4))))
+    A = [0, .09, .17, .18, .24, .31, .38, .435, .447, .485, .50, .56, .64, .74, .86, 1.0, 1.15, 1.3, 1.5, 1.7, 1.95, 2.25, 2.6, 2.9, P]; b.lathe([(R*math.sin(a) if 0 < a < P else 0, R*math.cos(a)) for a in A[::-1]], rot=(-90, 0, 0), color='#ffffff', mat='wet', seg=64, cf=cf); b.lathe([(.225, .455), (.17, .515), (.09, .545), (0, .553)], rot=(-90, 0, 0), color='#ffffff', mat='glass', seg=26)
+    at = lambda an, az, h=.0: (math.sin(an)*math.cos(az)*(R+h), math.cos(an)*(R+h), math.sin(an)*math.sin(az)*(R+h))
+    def vein(a0, an0, an1, r0, r1, turn, n=11, depth=0): # from the back towards the iris, thinner all the way, with side branches
+        f = rnd.uniform(5, 9); ph = rnd.uniform(0, 6); w = rnd.uniform(.03, .075); pts = []; rs = []
+        for i in range(n): k = i/(n-1); an = an0+(an1-an0)*k; az = a0+turn*k*k+w*math.sin(an*f+ph)/max(.45, math.sin(an)); r = r0+(r1-r0)*k; pts.append(at(an, az, r*.10)); rs.append(r)
+        b.tube(pts, rs, ('#8e1014', '#a8181a', '#7a0c12')[int(ph) % 3], 'wet', seg=5)
+        if depth < 2:
+            for q in range(2 if depth == 0 else 1): k = rnd.uniform(.25, .7); an = an0+(an1-an0)*k; s = rnd.choice((-1, 1)); vein(a0+turn*k*k+w*math.sin(an*f+ph)/max(.45, math.sin(an)), an, max(an1+rnd.uniform(-.02, .25), .53), (r0+(r1-r0)*k)*.72, r1*.8, s*rnd.uniform(.22, .5), 7, depth+1)
+    for i in range(23): vein(2*P*i/23+rnd.uniform(-.08, .08), 2.55, rnd.uniform(.52, .66), rnd.uniform(.0105, .0155), .0034, rnd.uniform(-.25, .25))
+    b.tube([(0, -.46, 0), (.02, -.60, -.01), (.05, -.74, -.04), (.04, -.86, -.10)], [.085, .065, .048, .022], '#a8564c', 'wet', seg=9); [b.tube([(math.cos(a)*.05, -.47, math.sin(a)*.05), (math.cos(a)*.10+.02, -.60, math.sin(a)*.09), (math.cos(a+.5)*.13+.04, -.72-.05*i, math.sin(a+.5)*.12-.05)], [.016, .012, .005], '#8c1a1c', 'wet', seg=6) for i, a in enumerate((.4, 1.9, 3.3, 4.9))]; finish('junk_eye', b, floor=None, dist=.3, ang=60)
 def chest4():
     s = open(f'{H}/m_house.py').read(); i = s.index('def chests():'); j = s.index('def lure():'); c = s[i:j]; k = c.index('for n, wood'); e = c.index(':\n', k); ns = dict(globals()); exec(compile(c[:k]+"for n, wood, met, tr in ((4, '#8d9398', '#4a4f55', '#fff3c0'),)"+c[e:], 'chest', 'exec'), ns); ns['chests']()
 def boat11():  # 破霧靜音艦: matt grey, faceted, fog lamps, no mast

@@ -40,7 +40,7 @@ func _place() -> void:
 	var v := size; b_fish.at(Vector2(v.x - 335, v.y - 215)); b_jump.at(Vector2(v.x - 125, v.y - 165)); b_run.at(Vector2(v.x - 150, v.y - 372)); b_pause.at(Vector2(v.x - 92, 92)); b_bag.at(Vector2(v.x - 238, 92)); b_home.at(Vector2(v.x - 384, 92)); b_dodge.at(Vector2(255, v.y - 250))
 	chart.position = Vector2(28, 28); money.position = Vector2(284, 78); depth.position = Vector2(286, 140); buff.position = Vector2(286, 224); tug_box.position = Vector2(v.x * 0.5, v.y - 105); (edge.material as ShaderMaterial).set_shader_parameter("aspect", v.x / v.y); tip.size = Vector2(v.x, 50); tip.position = Vector2(0, v.y - 120)
 func _texts() -> void:
-	lv.queue_redraw(); money.text = "%d 元" % Game.s.money; var t := Game.step_text(); if t != step.text: step.text = t
+	lv.queue_redraw(); money.text = "%s 元" % Db.cash(Game.s.money); var t := Game.step_text(); if t != step.text: step.text = t
 	if _money >= 0 and Game.s.money > _money: money.pivot_offset = Vector2(0, 30); var tw := create_tween(); tw.tween_property(money, "scale", Vector2.ONE * 1.25, 0.08); tw.tween_property(money, "scale", Vector2.ONE, 0.25)
 	_money = Game.s.money
 
@@ -57,6 +57,7 @@ func pop(t: String) -> void:
 	var l := Ui.shade(Ui.lab(t, 76, Color("#ffe27a"), true), 16); l.size = Vector2(500, 100); l.pivot_offset = l.size * 0.5; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.position = Vector2(size.x * 0.5 - 250 + randf_range(-140, 140), size.y * 0.60); l.scale = Vector2.ONE * 0.4; add_child(l)
 	var tw := create_tween(); tw.tween_property(l, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_property(l, "position:y", l.position.y - 90.0, 0.5); tw.parallel().tween_property(l, "modulate:a", 0.0, 0.5); tw.tween_callback(l.queue_free)
 var _ban: Array[Label] = []
+func telling() -> bool: return _ban.any(func(l: Variant) -> bool: return is_instance_valid(l)) ## a big line is on the screen
 func banner(t: String, sub: String) -> void:
 	for l in _ban: if is_instance_valid(l): l.queue_free() # one at a time
 	_ban.clear()

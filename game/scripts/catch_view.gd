@@ -22,7 +22,8 @@ func setup(f: Dictionary) -> void:
 		if t[1]: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Ui.box(t[2], Color.TRANSPARENT, 0, 8, 16)); p.add_child(Ui.lab(t[0], 30, Ui.PAPER, true)); tags.add_child(p)
 	sub_l = Ui.shade(Ui.lab(line2, 40, Ui.FOAM), 8); head.add_child(Ui.shade(Ui.lab(nm, 104, Color.WHITE, true), 14)); head.add_child(sub_l)
 	ok = Ui.shade(Ui.lab("剝離成功", 104, Color("#fff6d8"), true), 16); ok.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ok.modulate.a = 0.0; add_child(ok); okx = Ui.shade(Ui.lab("", 42, Ui.FOAM, true), 10); okx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; okx.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); okx.offset_top = 0.0; okx.offset_bottom = 56.0; ok.add_child(okx)
-	b1 = RoundBtn.new("收", 104, 0, true); b2 = RoundBtn.new({fish = "剝離", junk = "分解", chest = "收下"}[kind], 138, 0, true); add_child(b1); add_child(b2); b1.tapped.connect(_b1); b2.tapped.connect(_b2); if kind == "chest": b1.visible = false; b1.enabled = false; b2.enabled = false; b2.modulate.a = 0.0; _open()
+	b1 = RoundBtn.new("收", 104, 0, true); b2 = RoundBtn.new({fish = "剝離", junk = "分解", chest = "收下"}[kind], 138, 0, true); add_child(b1); add_child(b2); b1.tapped.connect(_b1); b2.tapped.connect(_b2); if kind == "junk" and Db.JUNK[f.junk].has("keep"): b2.visible = false; b2.enabled = false
+	if kind == "chest": b1.visible = false; b1.enabled = false; b2.enabled = false; b2.modulate.a = 0.0; _open()
 	white = ColorRect.new(); white.color = Color(0.85, 1, 1); white.mouse_filter = Control.MOUSE_FILTER_IGNORE; Ui.full(white); add_child(white); create_tween().tween_property(white, "modulate:a", 0.0, 0.45)
 	resized.connect(_place); _place.call_deferred(); Sfx.play("record" if f.get("new", false) else ("clank" if f.get("junk", "") in ["can", "tire"] else "catch"))
 	show.pivot.scale = Vector3.ONE * 0.6; create_tween().tween_property(show.pivot, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -63,7 +64,7 @@ func _open() -> void: ## 寶箱
 	Sfx.play("chest"); var lid := show.item.find_child("Lid", true, false); if lid: lid.create_tween().tween_property(lid, "rotation:x", 1.75, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await get_tree().create_timer(0.5).timeout; if not is_inside_tree(): return
 	var l := OmniLight3D.new(); l.light_color = Color("#ffd070"); l.light_energy = 3.0; l.omni_range = 2.6; l.position = Vector3(0, 0.35, 0.1); show.pivot.add_child(l); var c := Fx.parts("spark", 30, 1.7, 0.10, [Color(1, 0.9, 0.5, 1), Color(1, 0.75, 0.2, 0)], {sphere = 0.25, v0 = 0.5, v1 = 1.5, spread = 45.0, g = Vector3(0, -0.5, 0), once = true}); show.pivot.add_child(c); c.emitting = true
-	var a := "%d 元" % fish.money; if fish.fruit >= 0: a += "　%s" % Db.FRUITS[fish.fruit].name
+	var a := "%s 元" % Db.cash(fish.money); if fish.fruit >= 0: a += "　%s" % Db.FRUITS[fish.fruit].name
 	_done(Db.CHESTS[fish.chest - 1].name, a + "　" + Db.mats_text(fish.mats)); Sfx.play("coin"); if Game.settings.vibrate: Input.vibrate_handheld(120)
 	b2.enabled = true; create_tween().tween_property(b2, "modulate:a", 1.0, 0.25)
 func _leave() -> void: b1.enabled = false; b2.enabled = false; done.emit()

@@ -6,7 +6,7 @@ const N := 481
 const LIMIT := 430.0 ## radius where the 0-200 m layer ends
 const SHELF := 1500.0 ## the second layer ends here, 1000 m deep
 const TIDE := 2300.0 ## 溺流黑潮 ends here, 1800 m deep
-const EDGE := 3100.0 ## charted sea ends here, 2600 m deep
+const EDGE := 3700.0 ## charted sea ends here, 3200 m deep
 static var time := 0.0
 static var heights := PackedFloat32Array()
 static var tex: ImageTexture
@@ -24,13 +24,13 @@ static func ground(x: float, z: float) -> float:
 	var i := int(u); var j := int(v); var fu := u - i; var fv := v - j; var k := j * N + i
 	return lerpf(lerpf(heights[k], heights[k + 1], fu), lerpf(heights[k + N], heights[k + N + 1], fu), fv)
 
-## Water depth in metres: real terrain near the island, a shelf sinking to 200 m at LIMIT, the slope down to 1000 m at SHELF, then 溺流黑潮 down to 1800 m and 死音盲區 down to 2600 m. Same formula in shaders/seabed.gdshaderinc.
+## Water depth in metres: real terrain near the island, a shelf sinking to 200 m at LIMIT, the slope down to 1000 m at SHELF, then 溺流黑潮 down to 1800 m and 死音盲區 down to 3200 m. Same formula in shaders/seabed.gdshaderinc.
 static func depth(x: float, z: float) -> float:
 	var r := sqrt(x * x + z * z); var near := -ground(x, z); var t := clampf((r - 90.0) / (LIMIT - 90.0), 0.0, 1.0)
 	var far := lerpf(20.0, 200.0, pow(t, 1.15)) + sin(x * 0.021 + 1.3) * cos(z * 0.017) * 9.0 * (1.0 - t) * minf(t * 6.0, 1.0)
 	if r > LIMIT: var u := clampf((r - LIMIT) / (SHELF - LIMIT), 0.0, 1.0); far = 200.0 + 800.0 * pow(u, 0.9) + sin(x * 0.011) * cos(z * 0.013 + 0.7) * 46.0 * u * (1.0 - u) * 4.0
 	if r > SHELF: var w := clampf((r - SHELF) / (TIDE - SHELF), 0.0, 1.0); far = 1000.0 + 800.0 * w + sin(x * 0.009 + 0.4) * cos(z * 0.010) * 60.0 * w * (1.0 - w) * 4.0
-	if r > TIDE: var q := clampf((r - TIDE) / (EDGE - TIDE), 0.0, 1.0); far = 1800.0 + 800.0 * q + sin(x * 0.007 + 1.1) * cos(z * 0.008 + 0.5) * 70.0 * q * (1.0 - q) * 4.0
+	if r > TIDE: var q := clampf((r - TIDE) / (EDGE - TIDE), 0.0, 1.0); far = 1800.0 + 1400.0 * q + sin(x * 0.007 + 1.1) * cos(z * 0.008 + 0.5) * 70.0 * q * (1.0 - q) * 4.0
 	return lerpf(near, far, smoothstep(84.0, 112.0, maxf(absf(x), absf(z))))
 
 static func amp(x: float, z: float) -> float:
