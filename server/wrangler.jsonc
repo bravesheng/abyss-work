@@ -7,5 +7,7 @@
 	"preview_urls": false,
 	"placement": { "region": "aws:ap-east-1" }, // next to the database in Hong Kong
 	"d1_databases": [{ "binding": "DB", "database_name": "abyss-work", "database_id": "93a608d7-373e-480e-a21e-90aeca223af2" }],
+	"durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] }, // one object per island that friends can join
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
 	"observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } } // errors only, no addresses and no names
 }

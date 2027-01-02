@@ -115,9 +115,9 @@ class B:
                 q = [(i, j), (i+1, j), (i+1, j+1), (i, j+1)]; f = s.bm.faces.new([W[b][a] for a, b in q]); f.material_index = mi; f.smooth = True
                 for l, (a, b) in zip(f.loops, q): l[s.uv].uv = (a/nu*uvs[0], b/nv*uvs[1]); l[s.co] = (*(cfuv((i+.5)/nu, (j+.5)/nv) if cfuv else c0), 1)
         bm.free()
-    def text(s, t, size, loc, rot, color, depth=.012, mat='vcol'):
+    def text(s, t, size, loc, rot, color, depth=.012, mat='vcol', bold=.018):
         fp = os.path.join(bpy.utils.resource_path('LOCAL'), 'datafiles', 'fonts', 'Noto Sans CJK Regular.woff2')
-        cu = bpy.data.curves.new('t', 'FONT'); cu.body = t; cu.size = size; cu.extrude = depth; cu.offset = size*.018; cu.font = bpy.data.fonts.load(fp); cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.resolution_u = 3
+        cu = bpy.data.curves.new('t', 'FONT'); cu.body = t; cu.size = size; cu.extrude = depth; cu.offset = size*bold; cu.font = bpy.data.fonts.load(fp); cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.resolution_u = 3
         ob = bpy.data.objects.new('t', cu); bpy.context.scene.collection.objects.link(ob); dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg)); bm = bmesh.new(); bm.from_mesh(me); s.put(bm, mat, color, M(loc, rot), lambda f, l: (0, 0), smooth=False); bpy.data.objects.remove(ob)
     def done(s, origin=(0, 0, 0), parent=None, ratio=None, weld=True):
         if weld: bmesh.ops.remove_doubles(s.bm, verts=s.bm.verts, dist=1e-5)

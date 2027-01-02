@@ -1,5 +1,5 @@
 class_name Online
-## Pages of the online part: 公告, name and password, 排行榜, and the choice between two saves.
+## Pages of the online part: 公告, name and password, 排行榜, friends, and the choice between two saves.
 static func field(hint: String, n: int, secret := false) -> LineEdit:
 	var e := LineEdit.new(); e.placeholder_text = hint; e.max_length = n; e.secret = secret; e.custom_minimum_size = Vector2(600, 88); e.context_menu_enabled = false; e.add_theme_font_size_override("font_size", 40); if secret: e.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_PASSWORD
 	_look(e); return e
@@ -145,3 +145,98 @@ class Board extends Book:
 		var H := HBoxContainer.new(); H.add_theme_constant_override("separation", 16); H.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(H); var no := Ui.lab("No.%d" % n, 36 if n < 4 else 30, [Color("#b07a00"), Color("#5d7480"), Color("#a35a24")][n - 1] if n < 4 else Ui.INK2, true); no.custom_minimum_size.x = 112; no.size_flags_vertical = Control.SIZE_SHRINK_CENTER; H.add_child(no)
 		var C := VBoxContainer.new(); C.add_theme_constant_override("separation", -4); C.size_flags_vertical = Control.SIZE_SHRINK_CENTER; C.size_flags_horizontal = Control.SIZE_EXPAND_FILL; C.mouse_filter = Control.MOUSE_FILTER_IGNORE; H.add_child(C); var N := HBoxContainer.new(); N.add_theme_constant_override("separation", 12); N.mouse_filter = Control.MOUSE_FILTER_IGNORE; C.add_child(N); N.add_child(Ui.lab(r.name, 34, Ui.INK, true)); if int(r.badge) > 0: N.add_child(Online.badge(int(r.badge), 19))
 		C.add_child(Ui.lab("現在 %sLV %d" % ["%d轉 " % int(r.turns) if int(r.turns) > 0 else "", int(r.lv)], 22, Ui.INK2)); var v := Ui.lab(value(k, int(r.v)), 34, Ui.INK, true); v.size_flags_vertical = Control.SIZE_SHRINK_CENTER; H.add_child(v); return p
+
+## 朋友: who is there, messages, and the way to their islands
+class Friends extends Book:
+	signal join(f: Dictionary)
+	signal go_home
+	signal need_name
+	var mode := "" ## "", "add", "chat"
+	var who := {} ## the friend of the open chat
+	var msg := ""
+	var _sure := -1; var _t := 0.0; var _first := true; var _busy := false; var _list: VBoxContainer; var _field: LineEdit; var _top := 0; var _n := ""
+	func _init() -> void: title = "朋友"
+	func _ready() -> void: super._ready(); Net.friends_changed.connect(_news); Crew.changed.connect(_news); Crew.spoke.connect(func(id: int, _nm: String, _tx: String) -> void: if mode == "chat" and id == int(who.id): _t = 0.0); _t = 0.0
+	func build() -> void: pass
+	func _news() -> void: if mode == "": refresh()
+	func _process(dt: float) -> void:
+		if _closing or not Net.named() or mode == "add": return
+		_t -= dt; if _t > 0.0 or _busy: return
+		_busy = true; _t = 6.0 if mode == "" else 3.5
+		if mode == "chat": await _more(); _busy = false; return
+		var e := await Net.fetch_friends(); if _first or e != msg: _first = false; msg = e; refresh()
+		_busy = false
+	func _wipe() -> void: for c in sheet.get_children(): if c.has_meta("row"): c.queue_free()
+	func _put(c: Control, at: Vector2) -> Control: c.set_meta("row", true); c.position = at; sheet.add_child(c); return c
+	func refresh() -> void:
+		if _closing or mode == "chat" and _list != null: return
+		_wipe(); money_l.text = ""; title_l.text = {"": "朋友", "add": "加朋友", "chat": "和%s聊天" % who.get("name", "")}[mode]; var w := area.x; var y := area.y * TOP + 30.0
+		if mode != "": _put(Ui.btn("返回", "line", _mode.bind(""), 32), Vector2(w - 320.0, area.y * TOP - 92.0)).custom_minimum_size = Vector2(160, 76)
+		if not Net.named():
+			_put(Online.para("取了名字，才能加朋友、聊天，還有到朋友的島上一起玩。", 36, w * 0.86), Vector2(w * 0.07, y + 20.0)); _put(Ui.btn("取名字", "red", func() -> void: need_name.emit(), 36), Vector2(w * 0.07, y + 130.0)).custom_minimum_size = Vector2(260, 96); return
+		match mode:
+			"": _people(w, y)
+			"add": _adding(w, y)
+			"chat": _chatting(w, y)
+	func _mode(m: String) -> void: mode = m; msg = ""; _sure = -1; _list = null; _t = 0.0; DisplayServer.virtual_keyboard_hide(); refresh()
+	# ---- the list
+	func _people(w: float, y: float) -> void:
+		_put(Ui.btn("＋ 加朋友", "red", _mode.bind("add"), 32), Vector2(w - 380.0, area.y * TOP - 92.0)).custom_minimum_size = Vector2(220, 76)
+		var sc := ScrollContainer.new(); sc.size = Vector2(w * 0.90, area.y - y - 40.0); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 14; _put(sc, Vector2(w * 0.05, y)); var V := VBoxContainer.new(); V.add_theme_constant_override("separation", 12); V.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(V)
+		if Crew.visiting(): V.add_child(_row({name = "你在%s的島上" % Crew.host_name(), on = true}, "時間和房子都是他的，釣到的魚是你自己的。", [["回自己的島", "red", func() -> void: go_home.emit()]]))
+		for a: Dictionary in Net.asks: V.add_child(_row({name = a.name, on = false}, "想加你為朋友", [["好", "aqua", _answer.bind(a.id, true)], ["不要", "line", _answer.bind(a.id, false)]]))
+		for f: Dictionary in Net.friends:
+			var here: bool = Crew.mates.has(f.id); var b := [["聊", "ink", _chat.bind(f)]]; if here and Crew.host == Crew.me(): b.append(["請他回去", "line", Crew.kick.bind(f.id)])
+			elif here: b.append(["在一起", "line", null])
+			elif f.sea: b.append(["加入", "red", func() -> void: join.emit(f)])
+			else: b.append(["無", "line", null])
+			b.append(["確定刪除？" if _sure == f.id else "刪除", "red" if _sure == f.id else "line", _drop.bind(f.id)]); V.add_child(_row(f, ("在你的島上" if here and Crew.host == Crew.me() else "在同一座島上" if here else "在海上" if f.sea else "在標題畫面" if f.on else "沒有上線") + "　現在 %sLV %d" % ["%d轉 " % int(f.turns) if int(f.turns) > 0 else "", int(f.lv)], b, int(f.unread)))
+		for a: Dictionary in Net.sent: V.add_child(_row({name = a.name, on = false}, "等他回答", [["收回", "line", _drop.bind(a.id, true)]]))
+		if msg != "": V.add_child(Online.para(msg, 32, w * 0.86, Ui.RED))
+		if msg == "" and Net.friends.is_empty() and Net.asks.is_empty() and Net.sent.is_empty(): V.add_child(Online.para("讀取中……" if _first else "還沒有朋友。按右上角的「加朋友」，輸入他在遊戲裡的名字。", 34, w * 0.86, Ui.INK2))
+	func _row(f: Dictionary, sub: String, btns: Array, unread := 0) -> Control:
+		var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Ui.box(Color("#fffaf0", 0.92), Color(Ui.INK, 0.25), 2, 12, 22)); p.custom_minimum_size.y = 124; p.mouse_filter = Control.MOUSE_FILTER_PASS; var H := HBoxContainer.new(); H.add_theme_constant_override("separation", 18); H.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(H); H.add_child(Online.face(f.get("on", false)))
+		var C := VBoxContainer.new(); C.add_theme_constant_override("separation", -2); C.size_flags_horizontal = Control.SIZE_EXPAND_FILL; C.size_flags_vertical = Control.SIZE_SHRINK_CENTER; C.mouse_filter = Control.MOUSE_FILTER_IGNORE; H.add_child(C); var N := HBoxContainer.new(); N.add_theme_constant_override("separation", 12); N.mouse_filter = Control.MOUSE_FILTER_IGNORE; C.add_child(N); N.add_child(Ui.lab(f.name, 40, Ui.INK, true)); if int(f.get("badge", 0)) > 0: N.add_child(Online.badge(int(f.badge), 20))
+		C.add_child(Ui.lab(sub, 26, Ui.INK2))
+		for b: Array in btns:
+			var q := Ui.btn(b[0], b[1], b[2] if b[2] is Callable else func() -> void: pass, 32); q.disabled = not (b[2] is Callable); q.custom_minimum_size = Vector2(96 if b[0] == "聊" else 170, 88); q.size_flags_vertical = Control.SIZE_SHRINK_CENTER; q.mouse_filter = Control.MOUSE_FILTER_PASS; H.add_child(q)
+			if b[0] == "聊" and unread > 0: var d := Online.dot(unread); q.add_child(d); d.position = Vector2(66, -14)
+		return p
+	func _answer(id: int, yes: bool) -> void: msg = await Net.answer(id, yes); if yes and msg == "": Sfx.play("join"); Game.toast.emit("你們是朋友了", "good")
+	func _drop(id: int, now := false) -> void:
+		if _sure != id and not now: _sure = id; refresh(); return
+		_sure = -1; msg = await Net.unfriend(id)
+	# ---- asking somebody
+	func _adding(w: float, y: float) -> void:
+		var H := HBoxContainer.new(); H.add_theme_constant_override("separation", 18); var l := Ui.lab("名字", 38, Ui.INK, true); l.custom_minimum_size.x = 110; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; H.add_child(l); var e := Online.field("朋友在遊戲裡的名字", Net.NAME_MAX); e.text = _n; e.text_changed.connect(func(t: String) -> void: _n = t); H.add_child(e); H.add_child(Ui.btn("送出", "red", _ask, 36)); e.text_submitted.connect(func(_x: String) -> void: _ask()); _put(H, Vector2(w * 0.07, y + 10.0)); e.grab_focus.call_deferred()
+		_put(Online.para(msg if msg != "" else " ", 32, w * 0.86, Ui.RED), Vector2(w * 0.07, y + 130.0)); _put(Online.para("他答應之後，你們就能聊天，也能到彼此的島上一起玩。", 30, w * 0.86, Ui.INK2), Vector2(w * 0.07, y + 200.0)); _put(Online.para("只加認識的人。不想理的請求按「不要」，對方不會知道。", 30, w * 0.86, Ui.INK2), Vector2(w * 0.07, y + 252.0))
+	func _ask() -> void:
+		if _busy or _n.strip_edges() == "": return
+		_busy = true; DisplayServer.virtual_keyboard_hide(); var d := await Net.ask(_n.strip_edges()); _busy = false; if not is_inside_tree(): return
+		if not d.ok: msg = Net.why(d); refresh(); return
+		Sfx.play("stamp"); Game.toast.emit("你和%s是朋友了" % d.name if d.state == "friends" else "送出了，等%s回答" % d.name, "good"); _n = ""; _mode("")
+	# ---- messages, the newest on top so the keyboard never covers them
+	func _chat(f: Dictionary) -> void: who = f; f.unread = 0; _top = 0; _mode("chat"); Net.friends_changed.emit()
+	func _chatting(w: float, y: float) -> void:
+		var H := HBoxContainer.new(); H.add_theme_constant_override("separation", 18); _field = Online.field("想說什麼？", 120); _field.custom_minimum_size.x = w * 0.70; H.add_child(_field); H.add_child(Ui.btn("送出", "red", _write, 36)); _field.text_submitted.connect(func(_x: String) -> void: _write()); _put(H, Vector2(w * 0.06, y + 4.0))
+		var sc := ScrollContainer.new(); sc.size = Vector2(w * 0.88, area.y - y - 150.0); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 14; _put(sc, Vector2(w * 0.06, y + 112.0)); _list = VBoxContainer.new(); _list.add_theme_constant_override("separation", 12); _list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(_list); _list.add_child(Online.para("訊息只有你們兩個看得到，7 天後會自動刪除。不要說出自己的密碼、地址或電話。", 26, w * 0.84, Ui.INK2))
+	func _more() -> void:
+		var id: int = who.id; var d := await Net.read(id, _top); if not is_inside_tree() or _closing or mode != "chat" or int(who.id) != id or _list == null: return
+		if not d.ok: if d.get("error", "") == "stranger": Game.toast.emit("你們已經不是朋友了", "bad"); _mode(""); return
+		if not d.ok: return
+		for m: Dictionary in d.list: if int(m.id) > _top: _top = int(m.id); _line(m)
+	func _line(m: Dictionary) -> void:
+		var H := HBoxContainer.new(); H.alignment = BoxContainer.ALIGNMENT_END if m.me else BoxContainer.ALIGNMENT_BEGIN; H.add_theme_constant_override("separation", 14); var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Ui.box(Color("#d6efe6") if m.me else Color("#fffaf0"), Color(Ui.INK, 0.3), 2, 16, 26)); var t := Ui.lab(str(m.text), 34); t.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY; t.custom_minimum_size.x = minf(Ui.font().get_string_size(str(m.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x + 6.0, area.x * 0.58); p.add_child(t)
+		var dt := Online.date(float(m.at)); var c := Ui.lab("%d/%d %02d:%02d" % [dt.month, dt.day, dt.hour, dt.minute], 22, Ui.INK2); c.size_flags_vertical = Control.SIZE_SHRINK_END; for q: Control in ([c, p] if m.me else [p, c]): H.add_child(q)
+		_list.add_child(H); _list.move_child(H, 0)
+	func _write() -> void:
+		var t := _field.text.strip_edges(); if t == "" or _busy: return
+		_busy = true; var id: int = who.id; var d := await Net.write(id, t); _busy = false; if not is_inside_tree(): return
+		if not d.ok: Game.toast.emit(Net.why(d), "bad"); return
+		if is_instance_valid(_field): _field.text = ""; _field.grab_focus()
+		Crew.say(id, t, int(d.id)); Sfx.play("tap"); _t = 0.0
+static func face(on: bool) -> Control: ## the little figure of the sheet, with a green ring around whoever is online
+	var c := Control.new(); c.custom_minimum_size = Vector2(92, 92); c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.draw.connect(func() -> void:
+		var o := Vector2(46, 46); c.draw_circle(o, 36.0, Color("#dbe7e6") if on else Color("#d9d3c6"), true, -1, true); var k := Ui.INK if on else Ui.INK2; c.draw_circle(o + Vector2(0, -9), 11.0, k, true, -1, true); var p := PackedVector2Array(); for i in 17: var a := PI + PI * i / 16.0; p.append(o + Vector2(cos(a) * 20.0, 24.0 + sin(a) * 19.0))
+		c.draw_colored_polygon(p, k); c.draw_arc(o, 41.0, 0.0, TAU, 48, Color("#17a673") if on else Color(Ui.INK2, 0.5), 8.0 if on else 3.0, true)); return c
+static func dot(n: int) -> Control: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Ui.box(Ui.RED, Ui.PAPER, 2, 20, 10)); p.add_child(Ui.lab(str(mini(n, 99)), 22, Ui.PAPER, true)); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; return p

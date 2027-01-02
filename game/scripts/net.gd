@@ -2,6 +2,7 @@ extends Node
 ## 線上: name and password, the cloud save, 排行榜, 徽章 and 公告. Everything in the game goes on without it when there is no network.
 signal changed ## name, badge or sign-in of the current slot
 signal news_changed
+signal friends_changed
 signal won(list: Array) ## prizes of the 排行榜 that were just added
 const URL := "https://abyss-work.bravesheng.workers.dev"
 const SYNC_SEC := 60.0 ## seconds of play between two uploads
@@ -19,6 +20,9 @@ var asked := false ## the name was asked for
 var tried := false ## looked for the server on the way into the game
 var other := false ## another tablet went on with this name, so nothing is uploaded until somebody chooses
 var cloud := {} ## {rev, save}: that other save
+var friends := [] ## {id, name, turns, lv, badge, on, sea, unread}
+var asks := [] ## who wants to be a friend: {id, name}
+var sent := [] ## who was asked and has not answered
 var _t := 0.0
 var _busy := false
 var _bye: Thread
@@ -59,7 +63,12 @@ static func why(d: Dictionary) -> String:
 		"nobody": return "沒有這個名字，看看有沒有打錯"
 		"password", "code": return "密碼不對"
 		"wait": return "試太多次了，%d 分鐘後再試" % ceili(float(d.get("wait", 60)) / 60.0)
-		"token": return "要重新登入"
+		"token": return "名字要重新登入。到標題，按左上角的舵柄"
+		"self": return "那是你自己的名字"
+		"stranger": return "你們還不是朋友"
+		"full": return "朋友已經滿了，先刪除一位"
+		"asks": return "還有太多人沒有回答，先等一下"
+		"chat": return "訊息要有字，最多 120 個字"
 		"text": return "公告要有字，最多 300 個字"
 	return "伺服器忙不過來，等一下再試"
 
@@ -69,7 +78,9 @@ func my_name() -> String: return str(me.get("name", "")) if named() else ""
 func badge() -> int: return clampi(int(me.get("badge", 0)), 0, 3) if named() else 0
 func path(i: int) -> String: return "user://net_%d.json" % i
 func name_of(i: int) -> String: var d := Game._read(path(i)); return str(d.get("name", "")) if d.has("token") else ""
-func load_slot(i: int) -> void: slot = i; me = Game._read(path(i)); other = false; cloud = {}; _t = 0.0; changed.emit()
+func load_slot(i: int) -> void:
+	var was := int(me.get("id", -1)); slot = i; me = Game._read(path(i)); if int(me.get("id", -2)) != was: friends = []; asks = []; sent = []
+	other = false; cloud = {}; _t = 0.0; changed.emit()
 func keep() -> void: Game._write(path(slot), me); changed.emit()
 func forget(i: int) -> void: ## the slot was deleted. What is in the cloud stays there
 	if FileAccess.file_exists(path(i)): DirAccess.remove_absolute(path(i))
@@ -114,7 +125,7 @@ func _adopt(text: String) -> bool: ## the cloud save becomes the save of this sl
 func push(sec := 12.0) -> String: ## "", "net", "other" or "token"
 	if not named() or not Game.active or Game.slot != slot or _busy: return ""
 	_busy = true; _t = 0.0; Game.save_game(); var s := Game.s; var at: float = s.stamp; var got: Array = s.got.duplicate(); var i := slot; var text := _pack(); var was: Array = me.get("sent", []); me.sent = (was + [text.sha256_text()]).slice(-9); keep()
-	var d := await api("/v1/sync", {rev = me.rev, save = text, now = {lv = s.lv, turns = s.turns}, peak = s.peak, got = got}, true, sec); _busy = false; if i != slot: return ""
+	var d := await api("/v1/sync", {rev = me.rev, save = text, now = {lv = s.lv, turns = s.turns}, peak = s.peak, got = got, sea = 1}, true, sec); _busy = false; if i != slot: return ""
 	if d.status == 409 and str(d.save).sha256_text() in was: me.rev = int(d.rev); return await push(sec) # an earlier upload had arrived after all, only the answer was lost
 	if d.ok:
 		me.rev = int(d.rev); me.name = d.name; me.badge = int(d.badge); me.stamp = at; me.erase("sent"); keep(); if not is_same(s, Game.s): return ""
@@ -139,7 +150,7 @@ static func _send_off(b: String, token: String, body: String) -> void:
 		while c.get_status() == HTTPClient.STATUS_REQUESTING and Time.get_ticks_msec() - t0 < 12000: c.poll(); OS.delay_msec(8)
 		return
 func _prizes(a: Array) -> void: ## the id stays in the save until the server knows, so nothing is paid twice
-	var l := []; for p: Dictionary in a: if int(p.id) not in Game.s.got: Game.s.got.append(int(p.id)); Game.s.money += int(p.money); Game.add_xp(int(p.xp)); l.append(p)
+	var l := []; for p: Dictionary in a: if int(p.id) not in Game.s.got: Game.s.got.append(int(p.id)); Game.s.money += int(p.money); Game.add_xp(int(p.xp), true); l.append(p)
 	if l.is_empty(): return
 	Game.changed.emit(); Game.save_game(); won.emit(l)
 func check() -> String: ## when a slot is opened: "" go on, "ask" two saves went different ways, "newer" this app is too old, "token" sign in again
@@ -151,6 +162,22 @@ func take_cloud() -> void:
 	if not _adopt(cloud.save): return
 	me.rev = cloud.rev; keep(); Game.start(slot); other = false; cloud = {}
 func take_mine() -> void: me.rev = cloud.rev; keep(); other = false; cloud = {}; push()
+
+# ---- 朋友
+func mail() -> int: return asks.size() + friends.reduce(func(n: int, f: Dictionary) -> int: return n + int(f.unread), 0) ## what has not been looked at
+func fetch_friends() -> String:
+	if not named(): return ""
+	var i := slot; var d := await api("/v1/friends?sea=%d" % (1 if Game.active else 0), null, true); if i != slot: return ""
+	if not d.ok: return why(d)
+	for l: Array in [d.friends, d.asks, d.sent]: for f: Dictionary in l: f.id = int(f.id)
+	friends = d.friends; asks = d.asks; sent = d.sent; friends_changed.emit(); return ""
+func ask(nm: String) -> Dictionary:
+	var d := await api("/v1/friend", {name = nm}, true); if d.ok: await fetch_friends()
+	return d
+func answer(id: int, yes: bool) -> String: var d := await api("/v1/answer", {id = id, yes = yes}, true); await fetch_friends(); return "" if d.ok else why(d)
+func unfriend(id: int) -> String: var d := await api("/v1/unfriend", {id = id}, true); await fetch_friends(); return "" if d.ok else why(d)
+func write(id: int, text: String) -> Dictionary: return await api("/v1/chat", {to = id, text = text}, true)
+func read(id: int, after: int) -> Dictionary: return await api("/v1/chat?with=%d&after=%d&sea=%d" % [id, after, 1 if Game.active else 0], null, true)
 
 # ---- 公告
 func news_text() -> String: return news.text if str(news.text) != "" else NEWS

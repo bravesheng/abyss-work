@@ -77,7 +77,7 @@ func refresh() -> void:
 	for it: Dictionary in list:
 		if sel != null and str(it.key) == str(sel): cur = it
 	if cur.is_empty() and not list.is_empty(): cur = list[0]; sel = cur.key
-	for it: Dictionary in list: grid.add_child(_card(it, cw, not cur.is_empty() and it.key == cur.key))
+	for it: Dictionary in list: grid.add_child(_card(it, cw, not cur.is_empty() and str(it.key) == str(cur.key)))
 	empty.text = empty_text() if list.is_empty() else ""; side.visible = not list.is_empty()
 	var f := foot(); foot_l.text = f.get("text", ""); Ui.clear(foot_b)
 	for q: Array in f.get("btns", [f.btn] if f.has("btn") else []): var b := Ui.btn(q[0], q[1], q[2] if q[2] is Callable else func() -> void: pass, 28); b.disabled = q.size() > 3 and q[3]; foot_b.add_child(b)

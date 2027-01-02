@@ -5,13 +5,14 @@ uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_d
 uniform float wag = 0.06; uniform float wag_speed = 6.0; uniform float phase = 0.0; uniform float under_pale = 0.0; uniform float flat_body = 0.0;
 uniform float shine = 1.0; uniform vec3 irid : source_color = vec3(0.45, 0.85, 1.0); uniform vec3 rim : source_color = vec3(0.6, 0.9, 1.0); uniform float rim_k = 0.25; uniform float cooked = 0.0; uniform float silhouette = 0.0;
 uniform float glow_k = 0.0; uniform float pulse = 0.0; uniform float camo = 0.0; uniform float see = 0.0; // second layer: lamp mask in tex_n.b, rock disguise, glassy body
+uniform float flap = 0.0; // rays beat their wings
 uniform float dim = 1.0; uniform float dull = 0.0; uniform float mut = 0.0; uniform vec3 mut_col : source_color = vec3(0.36, 1.0, 0.78); // night mutation: glowing veins and lumps
 varying vec3 vx; varying vec3 vy;
 void vertex() {
 	vx = MODELVIEW_NORMAL_MATRIX * vec3(1.0, 0.0, 0.0); vy = MODELVIEW_NORMAL_MATRIX * vec3(0.0, 1.0, 0.0);
 	if (mut > 0.0) { float b = sin(VERTEX.x * 27.0 + phase) * sin(VERTEX.y * 31.0 + 1.3) * sin(VERTEX.x * 11.0 - VERTEX.y * 17.0 + phase); VERTEX += NORMAL * max(b, 0.0) * 0.030 * mut * COLOR.r; }
 	float x = VERTEX.x + 0.5; float a = wag * (0.12 + 0.88 * x * x); float s = sin(x * 5.2 - TIME * wag_speed + phase);
-	VERTEX.z += a * s; float dz = a * 5.2 * cos(x * 5.2 - TIME * wag_speed + phase); NORMAL = normalize(NORMAL + vec3(-dz * NORMAL.z, 0.0, 0.0));
+	VERTEX.z += flap * pow(abs(VERTEX.y) * 2.2, 1.7) * sin(TIME * 2.1 - x * 2.4 + phase); VERTEX.z += a * s; float dz = a * 5.2 * cos(x * 5.2 - TIME * wag_speed + phase); NORMAL = normalize(NORMAL + vec3(-dz * NORMAL.z, 0.0, 0.0));
 }
 void fragment() {
 	vec4 t = texture(tex, UV); vec3 al = t.rgb; float body = COLOR.r;

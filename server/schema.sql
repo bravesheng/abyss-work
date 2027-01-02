@@ -1,10 +1,11 @@
--- 深淵作業 online part: names, cloud saves, 排行榜, 徽章, weekly prizes, 公告
+-- 深淵作業 online part: names, cloud saves, 排行榜, 徽章, weekly prizes, 公告, friends and messages. A database from before 1.6.0 needs migrate_160.sql instead
 CREATE TABLE IF NOT EXISTS players (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, nkey TEXT NOT NULL UNIQUE,
   salt TEXT NOT NULL, psalt TEXT NOT NULL, pass TEXT NOT NULL,
   created INTEGER NOT NULL, seen INTEGER NOT NULL,
   money INTEGER NOT NULL DEFAULT 0, ring INTEGER NOT NULL DEFAULT 0, lv INTEGER NOT NULL DEFAULT 0, fish INTEGER NOT NULL DEFAULT 0,
-  turns INTEGER NOT NULL DEFAULT 0, now_lv INTEGER NOT NULL DEFAULT 1);
+  turns INTEGER NOT NULL DEFAULT 0, now_lv INTEGER NOT NULL DEFAULT 1,
+  live INTEGER NOT NULL DEFAULT 0, sea INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS p_money ON players(money DESC, id);
 CREATE INDEX IF NOT EXISTS p_ring ON players(ring DESC, id);
 CREATE INDEX IF NOT EXISTS p_lv ON players(lv DESC, id);
@@ -20,3 +21,10 @@ CREATE TABLE IF NOT EXISTS prizes (
 CREATE INDEX IF NOT EXISTS z_player ON prizes(player_id, got);
 CREATE TABLE IF NOT EXISTS news (id INTEGER PRIMARY KEY CHECK (id = 1), text TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS tries (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL);
+-- friends: a asked b. state 0 open, 1 friends, 2 turned down
+CREATE TABLE IF NOT EXISTS friends (a INTEGER NOT NULL, b INTEGER NOT NULL, state INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, PRIMARY KEY (a, b)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS f_b ON friends(b);
+CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY AUTOINCREMENT, a INTEGER NOT NULL, b INTEGER NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS c_ab ON chats(a, b, id);
+CREATE INDEX IF NOT EXISTS c_new ON chats(b, seen);
+CREATE INDEX IF NOT EXISTS c_at ON chats(at);

@@ -29,6 +29,8 @@ static func btn(text: String, kind: String, cb: Callable, size := 32) -> Button:
 	b.add_theme_stylebox_override("normal", box(bg, br, 3, 12, 28)); b.add_theme_stylebox_override("hover", box(bg, br, 3, 12, 28)); b.add_theme_stylebox_override("pressed", box(bg.darkened(0.18) if kind != "line" else Color(INK, 0.16), br, 3, 12, 28)); b.add_theme_stylebox_override("disabled", box(Color(INK2, 0.16), Color(INK2, 0.35), 3, 12, 28))
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(k, fg)
 	b.add_theme_color_override("font_disabled_color", Color(INK2, 0.75)); b.pressed.connect(func() -> void: Sfx.play("click"); cb.call()); return b
+static func shade3(text: String, size := 72) -> Label3D: ## words that float in the world
+	var t := Label3D.new(); t.text = text; t.font = bold(); t.font_size = size; t.outline_size = 22; t.pixel_size = 0.0028; t.billboard = BaseMaterial3D.BILLBOARD_ENABLED; t.modulate = Color("#fff3c4"); t.outline_modulate = Color(0.02, 0.09, 0.13, 0.9); return t
 static func full(c: Control) -> Control: c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); return c
 static func tex(path: String, size: Vector2, mode := TextureRect.STRETCH_KEEP_ASPECT_CENTERED) -> TextureRect:
 	var t := TextureRect.new(); t.texture = load(path); t.custom_minimum_size = size; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = mode; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; return t

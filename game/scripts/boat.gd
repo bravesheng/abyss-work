@@ -37,6 +37,7 @@ func _process(dt: float) -> void:
 	if absf(n.x) < hw and n.z < World.DOCK_Z + 16.4 + h * 0.6 and n.z > World.DOCK_Z:
 		if position.z > World.DOCK_Z + 16.0 + h * 0.5: n.z = position.z; vel.z = 0.0
 		else: n.x = hw * signf(n.x if n.x != 0.0 else 1.0); vel.x = 0.0
+	if world.trench: var q := world.trench.block(n, h); if q != n: n = q; vel *= 0.6
 	var r := Vector2(n.x, n.z).length()
 	if r > Sea.EDGE:
 		var o := Vector3(n.x, 0, n.z) / r; vel -= o * maxf(0.0, vel.dot(o)) * 1.0; n -= o * (r - Sea.EDGE)
@@ -47,5 +48,5 @@ func _process(dt: float) -> void:
 	position.y = _y; basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, _p) * Basis(Vector3.BACK, _r)
 	(spray.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(Fx.lum, Fx.lum, Fx.lum); if lamp: lamp.light_energy = (1.5 + h * 0.10) * smoothstep(0.15, 0.6, world.night); lamp.visible = lamp.light_energy > 0.01
 	spray.emitting = sp > 3.0; spray.position = Vector3(0, 0.05, -h * 0.72); spray.scale = Vector3.ONE * clampf(h / 3.0, 0.8, 2.0); spray.initial_velocity_max = 0.8 + sp * 0.24
-	world.ocean_mat.set_shader_parameter("hulls", [Vector4(position.x, position.z, yaw, h), Vector4.ZERO]); world.ocean_mat.set_shader_parameter("hull_speed", sp); world.ocean_mat.set_shader_parameter("hull_beam", Db.BOATS[kind].beam)
+	world.ocean_mat.set_shader_parameter("hulls", [Vector4(position.x, position.z, yaw, h), Crew.hull()]); world.ocean_mat.set_shader_parameter("hull_speed", sp); world.ocean_mat.set_shader_parameter("hull_beam", Db.BOATS[kind].beam)
 	Sfx.loop("motor" if kind > 0 else "row", clampf(sp / 8.0, 0.0, 1.0) * (0.55 if kind > 0 else 0.8), 0.75 + minf(sp, 14.0) * 0.045 - minf(kind, 9) * 0.02)

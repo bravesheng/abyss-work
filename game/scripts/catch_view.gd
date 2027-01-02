@@ -13,8 +13,8 @@ func setup(f: Dictionary) -> void:
 	fish = f; kind = "junk" if f.has("junk") else ("chest" if f.has("chest") else "fish"); Ui.full(self); process_mode = Node.PROCESS_MODE_ALWAYS; mouse_filter = Control.MOUSE_FILTER_STOP; var mut: int = f.get("mut", 0)
 	show = Showcase.new(); Ui.full(show); add_child(show); var nm := ""; var line2 := ""
 	match kind:
-		"junk": show.model("junk_" + f.junk); nm = Db.JUNK[f.junk].name; line2 = Db.JUNK[f.junk].desc
-		"chest": show.model("chest%d" % f.chest); nm = Db.CHESTS[f.chest - 1].name; line2 = Db.CHESTS[f.chest - 1].desc
+		"junk": show.model("junk_" + f.junk); nm = Db.JUNK[f.junk].name; line2 = Db.JUNK[f.junk].desc + ("" if not f.has("organ") else ("\n泡進福馬林罐了，不會腐爛。" if f.jar else "\n沒有福馬林罐，5 分鐘後就會爛掉。"))
+		"chest": show.model("chest%d" % f.chest if not f.get("coffin", false) else "coffin"); var c: Dictionary = Db.CHESTS[f.chest - 1] if not f.get("coffin", false) else Db.COFFIN; nm = c.name; line2 = c.desc
 		_: show.fish(f.sp, f.g if f.ring else 0, false, false, mut); nm = Db.FISH[f.sp].name; line2 = "%.1f 公分　%s" % [f.cm, Db.RINGS[f.g - 1].name]
 	show.cam.position = Vector3(0.10, 0.30, 3.45); show.cam.look_at(Vector3(0.10, -0.02, 0)); show.bg.set_shader_parameter("rays", 0.75)
 	head = VBoxContainer.new(); head.add_theme_constant_override("separation", 2); head.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(head); var tags := HBoxContainer.new(); tags.add_theme_constant_override("separation", 14); head.add_child(tags)
@@ -25,8 +25,11 @@ func setup(f: Dictionary) -> void:
 	b1 = RoundBtn.new("收", 104, 0, true); b2 = RoundBtn.new({fish = "剝離", junk = "分解", chest = "收下"}[kind], 138, 0, true); add_child(b1); add_child(b2); b1.tapped.connect(_b1); b2.tapped.connect(_b2); if kind == "junk" and Db.JUNK[f.junk].has("keep"): b2.visible = false; b2.enabled = false
 	if kind == "chest": b1.visible = false; b1.enabled = false; b2.enabled = false; b2.modulate.a = 0.0; _open()
 	white = ColorRect.new(); white.color = Color(0.85, 1, 1); white.mouse_filter = Control.MOUSE_FILTER_IGNORE; Ui.full(white); add_child(white); create_tween().tween_property(white, "modulate:a", 0.0, 0.45)
+	if kind == "fish" and f.sp == "voice": _laugh()
 	resized.connect(_place); _place.call_deferred(); Sfx.play("record" if f.get("new", false) else ("clank" if f.get("junk", "") in ["can", "tire"] else "catch"))
 	show.pivot.scale = Vector3.ONE * 0.6; create_tween().tween_property(show.pivot, "scale", Vector3.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+func _laugh() -> void: ## 借音鰩 goes on with the voices of others
+	await get_tree().create_timer(1.2).timeout; while is_inside_tree() and ring.is_empty(): Sfx.play("shriek" if randf() < 0.5 else "clown", 0.7); await get_tree().create_timer(randf_range(4.5, 7.0)).timeout
 func _place() -> void:
 	var v := size; b1.at(Vector2(v.x - 250, v.y * 0.36)); b2.at(Vector2(v.x - 300, v.y * 0.64)); head.reset_size(); head.position = Vector2(96, v.y - head.size.y - 84.0); ok.size = Vector2(v.x, 130); ok.position = Vector2(0, v.y * 0.76); ok.pivot_offset = ok.size * 0.5
 func _b1() -> void:
@@ -65,6 +68,6 @@ func _open() -> void: ## 寶箱
 	await get_tree().create_timer(0.5).timeout; if not is_inside_tree(): return
 	var l := OmniLight3D.new(); l.light_color = Color("#ffd070"); l.light_energy = 3.0; l.omni_range = 2.6; l.position = Vector3(0, 0.35, 0.1); show.pivot.add_child(l); var c := Fx.parts("spark", 30, 1.7, 0.10, [Color(1, 0.9, 0.5, 1), Color(1, 0.75, 0.2, 0)], {sphere = 0.25, v0 = 0.5, v1 = 1.5, spread = 45.0, g = Vector3(0, -0.5, 0), once = true}); show.pivot.add_child(c); c.emitting = true
 	var a := "%s 元" % Db.cash(fish.money); if fish.fruit >= 0: a += "　%s" % Db.FRUITS[fish.fruit].name
-	_done(Db.CHESTS[fish.chest - 1].name, a + "　" + Db.mats_text(fish.mats)); Sfx.play("coin"); if Game.settings.vibrate: Input.vibrate_handheld(120)
+	_done(Db.CHESTS[fish.chest - 1].name if not fish.get("coffin", false) else Db.COFFIN.name, a + "　" + Db.mats_text(fish.mats)); Sfx.play("coin"); if Game.settings.vibrate: Input.vibrate_handheld(120)
 	b2.enabled = true; create_tween().tween_property(b2, "modulate:a", 1.0, 0.25)
 func _leave() -> void: b1.enabled = false; b2.enabled = false; done.emit()

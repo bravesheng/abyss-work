@@ -56,10 +56,15 @@ func model(n: String) -> void:
 	elif n.begins_with("house"): _pitch = 0.20; yaw = PI + 0.55; sway = true; item.scale *= 1.05
 	elif n == "aqua" or n == "guild": _pitch = 0.14; yaw = PI - 0.35; sway = true; item.scale *= 1.25
 	elif n == "reborn": _pitch = 0.34; item.scale *= 0.95
+	elif n.begins_with("sushi") and n != "sushi_plate": _pitch = 0.16; yaw = PI - 0.35; sway = true; item.scale *= 1.25
+	elif n == "coffin": _pitch = 0.34; yaw = PI + 0.42; sway = true
+	elif n.begins_with("g_"): _pitch = 0.16; yaw = PI + 0.30; sway = true; item.scale *= 0.86
+	elif n == "chef": yaw = PI + 0.3; sway = true
 	elif n == "junk_eye": yaw = PI + 0.25; sway = true; item.scale *= 0.80
 	elif n.begins_with("chest"): _pitch = 0.34; yaw = PI + 0.42; sway = true; item.scale *= 0.92
 	elif n.begins_with("junk") or n.begins_with("mat_"): _pitch = 0.42; item.scale *= 0.86 if n != "junk_bottle" else 0.72
 	elif n == "mask": yaw = PI + 0.4; item.scale *= 0.75
+func plate(sp: String) -> void: model("sushi_plate"); _pitch = 0.62; World.tint_plate(item, sp)
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT: yaw += e.relative.x * 0.009; _v = e.relative.x * 0.009 * 40.0; _pitch = clampf(_pitch + e.relative.y * 0.006, -0.9, 0.9); idle = 0.0; accept_event()
 func _process(dt: float) -> void:

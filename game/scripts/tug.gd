@@ -40,6 +40,7 @@ func step(dt: float) -> int: ## 1 won, -1 lost, 0 still pulling
 	me -= PULL * maxf(edge(), 0.32) * gentle * (SURGE if surge > 0.0 else 1.0) * maxf(0.66, 1.0 - t * 0.014) / (1.0 + Game.stat("guard") / 100.0) * dt
 	if me >= 1.0 and segs > 1: segs -= 1; me = 0.42; hit_in = -1.0; _bite = 1.8; surge = 0.0; _in = 1.4; ev = "phase"; return 0
 	return 1 if me >= 1.0 else (-1 if me <= 0.0 else 0)
+func left_text() -> String: return ("還剩 %d 道鐘聲！" if sp == "warden" else "還剩 %d 個聲音！") % segs
 func strain() -> float: return clampf(0.35 + 0.175 * minf(Db.info(sp).str, 3.0) + (0.35 if surge > 0.0 else 0.0), 0.0, 1.0)
 func boss() -> bool: return Db.info(sp).has("boss")
 func _gap() -> float: return randf_range(2.6, 4.2) if not boss() else randf_range(2.3, 3.6) - 0.35 * (Db.info(sp).boss - segs)

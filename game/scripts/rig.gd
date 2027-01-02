@@ -8,6 +8,7 @@ var t := 0.0
 var pull := 0.0 ## 0..1 strain while fighting
 var kick := 0.0 ## decays after every tap
 var look := 0.0
+var sit := false ## eat while sitting
 var hand: Node3D
 var _blink := 2.0
 var _w := {}
@@ -41,6 +42,7 @@ func _process(dt: float) -> void:
 		"kneel": a.LegUL.x = 1.45; a.LegLL.x = -1.55; a.LegUR.x = -0.12; a.LegLR.x = -1.60; hip.y = -0.36; a.Torso = Vector3(-0.42 + br * 0.04, 0, 0.05); a.Head.x = -0.32 + br * 0.03; a.ArmUL = Vector3(0.75, 0, 0.05); a.ArmLL.x = 0.75; a.ArmUR = Vector3(0.25, 0, 0.08); a.ArmLR.x = 0.15
 		"cheer": var up := absf(sin(t * 4.4)); a.ArmUL = Vector3(2.75, 0, -0.38 - up * 0.10); a.ArmUR = Vector3(2.75, 0, 0.38 + up * 0.10); a.ArmLL.x = 0.25; a.ArmLR.x = 0.25; hip.y = up * 0.10 - 0.03; a.LegLL.x = -0.35 * (1.0 - up); a.LegLR.x = -0.35 * (1.0 - up); a.Head.x = 0.20
 		"merchant": var wv := smoothstep(0.55, 0.9, sin(t * 0.55)); a.Torso = Vector3(-0.04 + br * 0.015, sin(t * 0.5) * 0.10, 0); a.ArmUL = Vector3(0.55, 0, -0.18); a.ArmLL.x = 1.05; a.ArmUR = Vector3(0.55 + wv * 1.9, 0, 0.18 + wv * 0.35); a.ArmLR.x = 1.05 - wv * 0.35 + wv * sin(t * 9.0) * 0.28; a.Head = Vector3(-0.05 + br * 0.02, look + sin(t * 0.7) * 0.12, sin(t * 0.9) * 0.04)
+	if sit and mode == "eat": a.LegUL = Vector3(1.45, 0, -0.10); a.LegUR = Vector3(1.45, 0, 0.10); a.LegLL.x = -1.2; a.LegLR.x = -1.2; hip.y = -0.36
 	var kf := 1.0 - exp(-dt * (22.0 if mode in ["reel", "cast"] else 13.0))
 	for n: String in a:
 		if j.has(n): var c: Vector3 = _w.get(n, Vector3.ZERO); c = c.lerp(a[n], kf); _w[n] = c; j[n].rotation = c

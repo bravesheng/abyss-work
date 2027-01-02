@@ -1,5 +1,5 @@
 extends Node
-## All game tables. The sheets in 設計稿/ are 深淵作業設計稿.jpeg (ring grades, prices, first layer), 2 and 3 (layer 2, ten boats, ten submarines, stars, levels), 4 (ring levels, 渡劫, 渡劫果) and 5 (layer 3, 黑環 LV 45, 紅環 LV 100, hearts, 垃圾, 寶箱, the house, night mutations). The two photos after that are 1.4.0: layer 4, 獵魚公會, 重生, 水族館, dearer and better tools, houses to choose from, 渡劫 for stars, strays from other layers.
+## All game tables. The sheets in 設計稿/ are 深淵作業設計稿.jpeg (ring grades, prices, first layer), 2 and 3 (layer 2, ten boats, ten submarines, stars, levels), 4 (ring levels, 渡劫, 渡劫果) and 5 (layer 3, 黑環 LV 45, 紅環 LV 100, hearts, 垃圾, 寶箱, the house, night mutations). The two photos after that are 1.4.0: layer 4, 獵魚公會, 重生, 水族館, dearer and better tools, houses to choose from, 渡劫 for stars, strays from other layers. 1.6.0 is IMG_7820 and IMG_7821: layer 5, organs, 海上商人, 保險箱, 壽司店 and friends.
 const START_MONEY := 50
 const RINGS := [
 	{name = "白環", a = "#e9f4ff", b = "#b9d8f5", e = "#ffffff", fx = {gain = 0.95}, mult = 1.0, desc = "第一層近海區的生物所凝成的魚環，光色潔白，是所有作業員的起點。"},
@@ -20,7 +20,7 @@ const RINGS := [
 ## stat: 魚環裝備後強化的能力
 const STATS := {pull = {name = "力氣", unit = "%", desc = "每次點擊拉得更多"}, guard = {name = "堅守", unit = "%", desc = "魚拉走的力道變小"}, agile = {name = "敏捷", unit = "%", desc = "跑步與行船更快"}, sense = {name = "感應", unit = "%", desc = "魚更快上鉤"}, burst = {name = "爆發", unit = "%", desc = "點擊有機會打出三倍力"}}
 ## going far and diving deep reach the same layer, so both use one name
-const LAYERS := [{name = "第一層　近海區", short = "近海區", a = 0.0, b = 200.0, r = 430.0}, {name = "第二層　暮色棚緣", short = "暮色棚緣", a = 200.0, b = 1000.0, r = 1500.0}, {name = "第三層　溺流黑潮", short = "溺流黑潮", a = 1000.0, b = 1800.0, r = 2300.0}, {name = "第四層　死音盲區", short = "死音盲區", a = 1800.0, b = 3200.0, r = 3700.0}]
+const LAYERS := [{name = "第一層　近海區", short = "近海區", a = 0.0, b = 200.0, r = 430.0}, {name = "第二層　暮色棚緣", short = "暮色棚緣", a = 200.0, b = 1000.0, r = 1500.0}, {name = "第三層　溺流黑潮", short = "溺流黑潮", a = 1000.0, b = 1800.0, r = 2300.0}, {name = "第四層　死音盲區", short = "死音盲區", a = 1800.0, b = 3200.0, r = 3700.0}, {name = "第五層　沉鐘海溝", short = "沉鐘海溝", a = 3200.0, b = 4200.0, r = 4800.0}]
 ## d: depth range. swim: mid = open water, floor = stays on the sea bed. show: length in metres on screen
 const FISH := {
 	shrimp = {name = "白蝦", str = 0.62, price = 9, d = [4, 90], w = 34, len = [12, 23], show = 0.62, stat = "agile", sv = 5.0, ring = 1, layer = 1, dish = "鹽烤白蝦", desc = "群居在淺水沙地，力氣小，適合練習拉竿。", tint = "#cfe6ff", swim = "floor", v = 0.9},
@@ -55,8 +55,16 @@ const FISH := {
 	sail = {name = "深海旗魚", str = 12.4, price = 31000, d = [2250, 3200], w = 7, len = [220, 380], show = 3.3, stat = "agile", sv = 21.0, ring = 7, layer = 4, dish = "旗魚排", desc = "頭已經是骨頭了，還在游。背鰭像沉船的破帆，上面那些臉，都是以前追過牠的人。", tint = "#7fa8ff", swim = "mid", v = 3.6, glow = 1.4},
 	pelican = {name = "寬咽魚", str = 12.9, price = 38000, d = [2350, 3200], w = 5.5, len = [100, 220], show = 3.0, stat = "pull", sv = 23.0, ring = 7, layer = 4, dish = "寬咽魚皮凍", desc = "嘴巴張開像一把傘。裡面看著你的那些眼睛，不是牠的。朝著牠們游過去的，都沒有再出來。", tint = "#8fb8ff", swim = "mid", v = 1.2, glow = 3.2, light = "#ffe0a0"},
 	loosejaw = {name = "黑柔骨魚", str = 13.4, price = 46000, d = [2500, 3200], w = 4.5, len = [60, 140], show = 2.5, stat = "burst", sv = 16.0, ring = 7, layer = 4, dish = "柔骨魚酥", desc = "下巴只剩幾條筋掛著，可以整個甩出去再收回來。身體是縫起來的，沒有人知道是誰縫的。", tint = "#8fa8ff", swim = "mid", v = 2.0, glow = 3.0, light = "#ff3a3a"},
-	scope = {name = "望遠鏡魚", str = 14.0, price = 56000, d = [2700, 3200], w = 3.4, len = [80, 190], show = 2.7, stat = "sense", sv = 24.0, ring = 7, layer = 4, dish = "望遠鏡魚刺身", desc = "兩隻眼睛伸得長長的，在你看見牠之前，牠已經看了你很久。餓得皮都一片片掉下來，卻一直在笑。", tint = "#cfe2ff", swim = "mid", v = 1.7, glow = 2.4} }
-const FISH_ORDER := ["shrimp", "mackerel", "crab", "flounder", "bream", "jack", "angler", "glass", "slope", "grouper", "eel", "lantern", "cuttle", "mimic", "diver", "dragon", "viper", "isopod", "seadevil", "mermaid", "ghost", "coela", "gulper", "echo", "bones", "swallower", "eyeel", "urchin", "barrel", "sail", "pelican", "loosejaw", "scope"]
+	scope = {name = "望遠鏡魚", str = 14.0, price = 56000, d = [2700, 3200], w = 3.4, len = [80, 190], show = 2.7, stat = "sense", sv = 24.0, ring = 7, layer = 4, dish = "望遠鏡魚刺身", desc = "兩隻眼睛伸得長長的，在你看見牠之前，牠已經看了你很久。餓得皮都一片片掉下來，卻一直在笑。", tint = "#cfe2ff", swim = "mid", v = 1.7, glow = 2.4},
+	ares = {name = "戰神魚", str = 15.0, price = 72000, d = [3200, 3700], w = 17, len = [180, 340], show = 3.0, stat = "guard", sv = 26.0, ring = 8, layer = 5, dish = "戰神骨湯", desc = "全身披著鐵鏽色的骨甲，每一道刻痕都是一場沒有人看過的仗。牠不逃，也不退。", tint = "#ff9a5a", swim = "mid", v = 1.6, glow = 3.0},
+	lizard = {name = "深海狗母魚", str = 15.7, price = 86000, d = [3200, 3850], w = 18, len = [50, 95], show = 2.7, stat = "pull", sv = 26.0, ring = 8, layer = 5, dish = "狗母魚丸", desc = "嘴巴裂到眼睛後面，連舌頭上都長滿倒鉤的牙。牠用鰭撐在海底，一動也不動地等。", tint = "#ffa070", swim = "floor", v = 0.7, glow = 1.6},
+	tubeworm = {name = "巨型管蟲共生體", str = 16.4, price = 104000, d = [3250, 4200], w = 13, len = [150, 320], show = 2.7, stat = "sense", sv = 27.0, ring = 8, layer = 5, dish = "涼拌管蟲", desc = "幾十隻管蟲長成同一個身體，共用一個心跳。靠近的時候，所有的管口會一起轉過來。", tint = "#ff8a6a", swim = "floor", v = 0.05, glow = 3.0, light = "#ff7a3a"},
+	clapper = {name = "鐘舌鰻", str = 17.2, price = 128000, d = [3250, 4100], w = 14, len = [300, 560], show = 3.5, stat = "burst", sv = 18.0, ring = 8, layer = 5, dish = "鐘舌鰻蒲燒", desc = "頭是一顆鐘舌。牠每敲一次船底，遠處就會有一座鐘跟著回答。", tint = "#ffb07a", swim = "mid", v = 1.7, glow = 3.0},
+	voice = {name = "借音鰩", str = 18.2, price = 165000, d = [3380, 4200], w = 7.5, len = [140, 260], show = 3.1, stat = "sense", sv = 29.0, ring = 9, layer = 5, dish = "鰩翅凍", desc = "背上的臉不會說話，聲音都是借來的。有時候是女人的尖笑，有時候是小丑。", tint = "#9affc0", swim = "mid", v = 1.5, flat = true},
+	anchor = {name = "綠鏽聽錨", str = 19.0, price = 200000, d = [3550, 4200], w = 6, len = [180, 330], show = 3.3, stat = "guard", sv = 30.0, ring = 9, layer = 5, dish = "鐵鏽魟魚片", desc = "和沉船的錨長在一起的魟魚。背上兩排耳朵，聽得到船上的人在說什麼。", tint = "#8fe8b0", swim = "mid", v = 1.0, glow = 2.4, flat = true},
+	warden = {name = "沉鐘守墓魚", str = 21.0, price = 680000, d = [3800, 4200], w = 0.9, len = [900, 1500], show = 4.3, stat = "pull", sv = 34.0, ring = 9, layer = 5, dish = "守墓人的湯", desc = "第五層的大魔王。戴著一口沉到海底的鐘，守著所有沒有回家的船。抓到牠之後，海會把寶箱裝在棺材裡還給你。", tint = "#b8ffd0", swim = "mid", v = 1.1, glow = 3.0, light = "#8affc0", boss = 4},
+	tremor = {name = "餘震盲鰻", str = 20.0, price = 245000, d = [3750, 4200], w = 4, len = [200, 420], show = 3.4, stat = "agile", sv = 28.0, ring = 9, layer = 5, dish = "餘震鰻粥", desc = "沒有眼睛，身上一圈一圈都是鐘聲留下來的震紋。鐘已經停了，牠還在抖。", tint = "#a8ffc8", swim = "mid", v = 1.9, glow = 2.6} }
+const FISH_ORDER := ["shrimp", "mackerel", "crab", "flounder", "bream", "jack", "angler", "glass", "slope", "grouper", "eel", "lantern", "cuttle", "mimic", "diver", "dragon", "viper", "isopod", "seadevil", "mermaid", "ghost", "coela", "gulper", "echo", "bones", "swallower", "eyeel", "urchin", "barrel", "sail", "pelican", "loosejaw", "scope", "ares", "lizard", "tubeworm", "clapper", "voice", "anchor", "warden", "tremor"]
 const RODS := [
 	{name = "竹製魚竿", price = 30, power = 1.0, desc = "商人的入門竿，竹節清楚，手感實在。"}, {name = "玻纖魚竿", price = 260, power = 1.35, desc = "竿身有彈性，能吃住魚的衝刺。"},
 	{name = "碳纖魚竿", price = 900, power = 1.8, desc = "又輕又硬，每一下都拉得更遠。"}, {name = "深淵重竿", price = 2600, power = 2.5, desc = "為更深的海層準備的重型竿，金環導眼。"},
@@ -78,7 +86,7 @@ const BOATS := [
 	{name = "深淵母艦", price = 130000, speed = 28.0, range = 1700.0, half = 7.5, beam = 2.35, up = 0.68, model = "boat10", seat = Vector3(0, 3.52, -2.6), stand = Vector3(1.80, -0.28, 1.2), desc = "黑色船身鑲著金邊，船尾吊著自己的潛水艇。"},
 	{name = "破霧靜音艦", price = 420000, speed = 30.0, range = 2500.0, half = 7.7, beam = 2.25, up = 0.66, model = "boat11", seat = Vector3(0, 3.42, -0.7), stand = Vector3(1.75, -0.28, 2.4), desc = "開起來幾乎沒有聲音。船頭兩盞大霧燈，專門用來走進看不見的海。"},
 	{name = "鎏金獵鯨艦", price = 1400000, speed = 33.0, range = 3300.0, half = 7.8, beam = 2.3, up = 0.68, model = "boat12", seat = Vector3(0, 3.60, -1.8), stand = Vector3(1.85, -0.28, 2.6), desc = "暗紅船身包著金邊，船頭那門巨大的魚叉砲，連魔王都會繞路。"},
-	{name = "歸墟方舟", price = 4600000, speed = 36.0, range = 4200.0, half = 7.9, beam = 2.45, up = 0.72, model = "boat13", seat = Vector3(0, 3.68, -2.4), stand = Vector3(1.95, -0.30, 2.2), desc = "黑金色的方舟，帆會自己發光。整張海圖沒有它到不了的地方。"} ]
+	{name = "歸墟方舟", price = 4600000, speed = 36.0, range = 4900.0, half = 7.9, beam = 2.45, up = 0.72, model = "boat13", seat = Vector3(0, 3.68, -2.4), stand = Vector3(1.95, -0.30, 2.2), desc = "黑金色的方舟，帆會自己發光。整張海圖沒有它到不了的地方。"} ]
 ## 潛水艇: depth = hull limit in metres, power / reach = 機械魚叉
 const SUBS := [
 	{name = "圓泡一號", price = 3200, depth = 320.0, speed = 7.0, power = 1.9, reach = 20.0, L = 2.7, R = 0.82, dome = 1.04, model = "sub1", desc = "像金魚缸一樣的單人小艇，第一次離開陽光就靠它。"},
@@ -130,7 +138,7 @@ const LV_DEPTH := 10.0 ## metres of pressure tolerance per level
 static func xp_need(lv: int) -> int: return 200 * lv
 static func xp_ring(g: int, st: int) -> int: return 50 + 100 * (g - 1) + 50 * st
 static func table(kind: String) -> Array: return {rod = RODS, boat = BOATS, sub = SUBS, gear = GEAR, spear = SPEARS, fruit = FRUITS}[kind]
-static func layer_of(depth: float) -> int: return 3 if depth >= LAYERS[2].b else (2 if depth >= LAYERS[1].b else (1 if depth >= LAYERS[0].b else 0))
+static func layer_of(depth: float) -> int: return 4 if depth >= LAYERS[3].b else (3 if depth >= LAYERS[2].b else (2 if depth >= LAYERS[1].b else (1 if depth >= LAYERS[0].b else 0)))
 static func species(depth: float) -> Array: return FISH_ORDER.filter(func(s: String) -> bool: return depth >= FISH[s].d[0] and depth <= FISH[s].d[1])
 ## 跨級: now and then something from the next colour up or down is on the hook. Only one colour away and no 魔王, so it is never absurd
 const CROSS_UP := 0.035
@@ -167,14 +175,17 @@ const JUNK := {
 	drift = {name = "漂流木", w = 24, show = 1.15, mats = {wood = 4}, desc = "泡了很久的木頭，裡面還是硬的。"}, can = {name = "生鏽鐵罐", w = 22, show = 0.6, mats = {iron = 3}, desc = "標籤上的字已經看不出來，罐底還有一點聲音。"},
 	bottle = {name = "空瓶子", w = 18, show = 0.7, mats = {glass = 4}, desc = "裡面沒有信。可惜。"}, net = {name = "破漁網", w = 16, show = 1.2, mats = {cloth = 3, wood = 1}, desc = "纏成一團的舊網，拆開來都是好繩子。"},
 	boot = {name = "舊雨鞋", w = 14, show = 0.75, mats = {cloth = 3, iron = 1}, desc = "只有左腳。右腳還在更深的地方。"}, tire = {name = "破輪胎", w = 14, show = 1.0, mats = {cloth = 2, iron = 2}, desc = "鉤到的時候，還以為是什麼大魚。"},
-	eye = {name = "人眼球", w = 46, layer = 4, show = 0.62, keep = true, mats = {}, desc = "一顆布滿血絲的眼珠子，像玻璃一樣涼。放在哪裡，它最後都會朝著你。"} }
+	eye = {name = "人眼球", w = 46, layer = 4, show = 0.62, keep = true, mats = {}, desc = "一顆布滿血絲的眼珠子，像玻璃一樣涼。放在哪裡，它最後都會朝著你。"},
+	cochlea = {name = "耳蝸", w = 42, layer = 5, show = 0.72, keep = true, organ = true, mats = {}, desc = "捲成螺旋的一小段。貼近耳朵的時候，裡面還聽得到鐘聲。"}, ossicle = {name = "聽小骨", w = 38, layer = 5, show = 0.66, keep = true, organ = true, mats = {}, desc = "三塊連在一起的小骨頭，會自己輕輕地敲。敲的是同一句話。"} }
 static func pick_junk(layer: int) -> String: ## layer counts from 1
 	var a := JUNK.keys().filter(func(k: String) -> bool: return JUNK[k].get("layer", 1) <= layer); var t := 0.0; for k: String in a: t += JUNK[k].w
 	var r := randf() * t; for k: String in a: r -= JUNK[k].w; if r <= 0.0: return k
 	return a[0]
 const JUNK_RATE := 0.16
 const CHEST_RATE := 0.04
-const CHESTS := [{name = "木寶箱", money = [80, 220], mats = 5, fruit = 0.10, top = 3, desc = "普通的木箱，扣環已經鬆了。"}, {name = "鑲金寶箱", money = [800, 2200], mats = 9, fruit = 0.22, top = 6, desc = "鑲著金邊，不知道是誰的行李。"}, {name = "黑潮寶箱", money = [5000, 14000], mats = 14, fruit = 0.40, top = 9, desc = "縫隙透著紅光，打開之前最好先想一下。"}, {name = "鉛封寶箱", money = [26000, 70000], mats = 22, fruit = 0.55, top = 12, desc = "用鉛封死的箱子。搖一搖，裡面一點聲音都沒有。"}]
+const CHESTS := [{name = "木寶箱", money = [80, 220], mats = 5, fruit = 0.10, top = 3, desc = "普通的木箱，扣環已經鬆了。"}, {name = "鑲金寶箱", money = [800, 2200], mats = 9, fruit = 0.22, top = 6, desc = "鑲著金邊，不知道是誰的行李。"}, {name = "黑潮寶箱", money = [5000, 14000], mats = 14, fruit = 0.40, top = 9, desc = "縫隙透著紅光，打開之前最好先想一下。"}, {name = "鉛封寶箱", money = [26000, 70000], mats = 22, fruit = 0.55, top = 12, desc = "用鉛封死的箱子。搖一搖，裡面一點聲音都沒有。"}, {name = "銅鏽寶箱", money = [90000, 240000], mats = 30, fruit = 0.65, top = 14, desc = "長滿綠鏽的箱子，鎖孔裡塞著一小截鐘繩。"}]
+const COFFIN := {name = "棺材", desc = "守墓魚走了，輪到你來收。裡面沒有人，只有他們帶不走的東西。"} ## what every 寶箱 looks like for a while after 沉鐘守墓魚 was caught
+const COFFIN_SEC := 600.0
 ## 房子: the first one costs 200 元. Every step after that takes money and what the sea throws back, and adds a heart. Finished houses can be moved into again at any time
 const HOUSES := [
 	{name = "海邊小屋", price = 200, mats = {}, desc = "用漂流木拼成的小屋，風會從縫裡鑽進來，但是有床。"}, {name = "木造小屋", price = 2500, mats = {wood = 14, cloth = 7, iron = 5}, desc = "藍色木牆、紅色屋頂，門廊剛好放得下一雙濕鞋子。"},
@@ -195,8 +206,8 @@ const JOBS := [
 	[{kind = "ring", g = 5, n = 2}, {kind = "fish", ring = 5, n = 4}, {kind = "ring", g = 4, st = 1, n = 1}, {kind = "junk", n = 14}],
 	[{kind = "fish", ring = 5, n = 5}, {kind = "ring", g = 6, n = 2}, {kind = "ring", g = 5, st = 1, n = 1}, {kind = "junk", k = "eye", n = 5}],
 	[{kind = "fish", ring = 6, n = 5}, {kind = "ring", g = 7, n = 2}, {kind = "ring", g = 6, st = 1, n = 1}, {kind = "junk", k = "eye", n = 9}],
-	[{kind = "fish", ring = 7, n = 5}, {kind = "ring", g = 7, st = 1, n = 1}, {kind = "fish", sp = "echo", n = 1}, {kind = "mut", ring = 6, n = 6}],
-	[{kind = "ring", g = 8, n = 1}, {kind = "fish", sp = "echo", n = 3}, {kind = "fish", ring = 7, n = 9}, {kind = "ring", g = 7, st = 2, n = 1}] ]
+	[{kind = "fish", ring = 7, n = 5}, {kind = "ring", g = 7, st = 1, n = 1}, {kind = "fish", sp = "echo", n = 1}, {kind = "mut", ring = 6, n = 6}, {kind = "fish", ring = 8, n = 4}],
+	[{kind = "ring", g = 8, n = 1}, {kind = "fish", sp = "echo", n = 3}, {kind = "fish", ring = 7, n = 9}, {kind = "ring", g = 7, st = 2, n = 1}, {kind = "fish", ring = 9, n = 4}, {kind = "fish", sp = "warden", n = 1}] ]
 static func job_text(q: Dictionary) -> String:
 	match String(q.kind):
 		"ring": return "交出 %d 個%s" % [q.n, ring_name(q.g, q.get("st", 0))]
@@ -221,11 +232,42 @@ static func cash(n: int, up := false) -> String:
 	var w := n / d; var k := d / (100 if w < 10 else (10 if w < 100 else 1)); var q := (n + k - 1) / k if up else n / k; var z := 100 if w < 10 else (10 if w < 100 else 1)
 	var t := str(q / z); var r := q % z; if r > 0: t += "." + str(r).pad_zeros(2 if z == 100 else 1).rstrip("0")
 	return t + UNITS[i]
+## 器官: everything but the eyeballs goes bad in the bag unless it lies in 福馬林
+const ROT_SEC := 300.0
+const JAR_ROOM := 3
+## 海上商人: paid in eyeballs, two of a kind and then a wait of ten minutes or the next merchant. more: how the price grows with every one bought
+const EYE_MONEY := 10000 ## what one eyeball counts for when the merchant takes it instead of money
+const BUY_MAX := 2
+const BUY_WAIT := 600.0
+const GOODS := [
+	{id = "jar", name = "福馬林封存罐", eyes = 2, desc = "一個罐子放得下 3 個器官，泡在裡面就不會腐爛。撿到器官時會自動放進去。"}, {id = "charm", name = "瞬移符籙", eyes = 3, desc = "在船上嫌太慢的時候用，眨眼就往船頭的方向移動 500～1000 公尺。"},
+	{id = "tonic", name = "雙倍經驗", eyes = 4, desc = "喝下後 5 分鐘內，做什麼事得到的經驗都變成兩倍。"}, {id = "belt", name = "魚環容量 +1", eyes = 5, more = 5, desc = "多一個掛魚環的位置，身上可以再裝備一個。每買一次，下一次就要 5 倍的眼珠。"},
+	{id = "safe", name = "保險箱", eyes = 3, desc = "重生也帶得走的鐵箱。裡面的錢和魚環不會消失，隨時可以從背包拿出來用。"} ]
+const TONIC_SEC := 300.0
+const BELT_MAX := 8
+const WARP := [500.0, 1000.0]
+## 保險箱 level n holds 1000, 5000, 10000, 50000 … 元 and three rings below 紫, 黑, 紅 …
+const SAFE_MAX := 14
+const SAFE_RINGS := 3
+static func safe_money(lv: int) -> int: return (1000 if lv % 2 == 1 else 5000) * int(pow(10.0, (lv - 1) / 2))
+static func safe_grade(lv: int) -> int: return lv + 1 ## the best colour that fits
+static func safe_cost(lv: int) -> int: return 10000 if lv == 1 else 5000 + 10000 * lv ## 10000, 25000, 35000, 45000 …
+static func eye_rate(day: int) -> int: return 6000 + 500 * (hash(day * 7919) % 7) ## 獵魚公會 takes them too, but the price changes every day
+## 壽司店, open to whoever was reborn three times. One fish above 紅 and one organ make PLATES plates
+const SUSHI_TURNS := 3
+const SUSHI := [{name = "巷口小店", price = 100000, desc = "三張椅子、一塊舊砧板。招牌是自己寫的。"}, {name = "一星壽司店", price = 1500000, desc = "換了新的木頭和藍色門簾，中午會有人排隊。"}, {name = "二星壽司店", price = 5000000, desc = "紅色的柱子，檐下掛滿紙燈籠。"}, {name = "三星壽司店", price = 45000000, desc = "深色的老木頭配上金邊，屋頂多了一層。客人講話都會變小聲。"}, {name = "四星壽司店", price = 90000000, desc = "整面牆都是水，魚一邊游一邊看著你切魚。"}, {name = "五星壽司店", price = 150000000, desc = "屋脊上有兩條金色的魚。從很遠的海上就看得到它的光。"}]
+const PLATES := 6
+const PLATES_MAX := 120
+const ORGAN_K := {eye = 1.0, cochlea = 1.2, ossicle = 1.4}
+static func seats(lv: int) -> int: return 3 + lv
+static func staff_max(lv: int) -> int: return 1 + lv
+static func staff_price(n: int) -> int: return (100000 if n % 2 == 0 else 500000) * int(pow(10.0, n / 2)) ## 100K, 500K, 1M, 5M, 10M, 50M
+static func plate_pay(f: Dictionary, organ: String, lv: int) -> int: return int(round(fish_price(f) * (0.5 + 0.15 * lv) * float(ORGAN_K[organ]) / 10.0)) * 10
 ## 水族館
 const AQUA_PRICE := 50000
 const TANK_MAX := 8
-static func info(sp: String) -> Dictionary: ## whatever hangs on the line: a creature, "junk:tire" or "chest:2"
+static func info(sp: String) -> Dictionary: ## whatever hangs on the line: a creature, "junk:tire", "chest:2" or "coffin:2"
 	if FISH.has(sp): return FISH[sp]
 	var a := sp.split(":"); if a[0] == "junk": return {name = JUNK[a[1]].name, str = 0.55, show = JUNK[a[1]].show, model = "junk_" + a[1]}
-	return {name = CHESTS[int(a[1]) - 1].name, str = 0.9, show = 1.05, model = "chest" + a[1]}
+	return {name = COFFIN.name, str = 0.9, show = 1.5, model = "coffin"} if a[0] == "coffin" else {name = CHESTS[int(a[1]) - 1].name, str = 0.9, show = 1.05, model = "chest" + a[1]}
 static func mats_text(m: Dictionary) -> String: return "　".join(m.keys().map(func(k: String) -> String: return "%s\u00a0×%d" % [MATS[k].name, m[k]]))

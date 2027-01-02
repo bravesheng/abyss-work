@@ -44,9 +44,9 @@ func _ui() -> void:
 	var L := CanvasLayer.new(); L.layer = 1; add_child(L); ui = Control.new(); Ui.full(ui); ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; L.add_child(ui)
 	var lg := Ui.tex("res://assets/ui/logo.png", Vector2.ZERO); lg.material = Mats.make("ui_logo"); lg.set_anchors_preset(Control.PRESET_CENTER_TOP); lg.size = Vector2(1120, 362); lg.position = Vector2(-560, 52); ui.add_child(lg)
 	var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 26); box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); box.grow_horizontal = Control.GROW_DIRECTION_BOTH; box.offset_top = 440; ui.add_child(box); var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 40); row.alignment = BoxContainer.ALIGNMENT_CENTER; box.add_child(row)
-	for b: Array in [["存檔", "paper", "save"], ["開始", "red", "start"], ["圖鑑", "paper", "codex"], ["排行", "paper", "board"]]:
-		var bt := Ui.btn(b[0], b[1], func() -> void: chosen.emit(b[2]), 54 if b[2] == "start" else 42); bt.name = b[2]; bt.custom_minimum_size = Vector2(320, 136) if b[2] == "start" else Vector2(250, 112); bt.size_flags_vertical = Control.SIZE_SHRINK_CENTER; if b[2] == "board": bt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		(box if b[2] == "board" else row).add_child(bt)
+	var low := HBoxContainer.new(); low.add_theme_constant_override("separation", 40); low.alignment = BoxContainer.ALIGNMENT_CENTER; box.add_child(low)
+	for b: Array in [["存檔", "paper", "save"], ["開始", "red", "start"], ["圖鑑", "paper", "codex"], ["排行", "paper", "board"], ["朋友", "paper", "friends"]]:
+		var bt := Ui.btn(b[0], b[1], func() -> void: chosen.emit(b[2]), 54 if b[2] == "start" else 42); bt.name = b[2]; bt.custom_minimum_size = Vector2(320, 136) if b[2] == "start" else Vector2(250, 112); bt.size_flags_vertical = Control.SIZE_SHRINK_CENTER; (low if b[2] in ["board", "friends"] else row).add_child(bt); if b[2] == "friends": pals = bt; Net.friends_changed.connect(_mail); _mail()
 	cap = Ui.shade(Ui.lab("", 28, Ui.FOAM), 6); cap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); cap.offset_top = -78; cap.offset_bottom = -36; cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ui.add_child(cap)
 	var st := Button.new(); st.name = "gear"; st.focus_mode = Control.FOCUS_NONE; st.position = Vector2(40, 40); st.size = Vector2(112, 112); st.pressed.connect(func() -> void: Sfx.play("click"); chosen.emit("settings")); st.draw.connect(_gear.bind(st)); ui.add_child(st)
 	for k in ["normal", "hover", "pressed"]: st.add_theme_stylebox_override(k, Ui.box(Color(0.02, 0.12, 0.18, 0.45 if k != "pressed" else 0.8), Color(Ui.FOAM, 0.55), 2, 20, 8))
@@ -60,12 +60,18 @@ func _who() -> void: ## whose save 開始 will open
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; who.add_child(h)
 	if not d.is_empty(): h.add_child(Ui.shade(Ui.lab("%sLV %d" % ["%d轉 " % int(d.get("turns", 0)) if int(d.get("turns", 0)) > 0 else "", int(d.get("lv", 1))], 32, Ui.FOAM, true), 8))
 	if Net.badge() > 0: h.add_child(Online.badge(Net.badge(), 24))
-func _gear(c: Control) -> void: ## ⚙
-	var o := c.size * 0.5; var p := PackedVector2Array(); var n := 8
-	for i in n: for q: Array in [[-0.30, 27.0], [-0.17, 38.0], [0.17, 38.0], [0.30, 27.0]]: p.append(o + Vector2.from_angle((i + q[0]) * TAU / n) * q[1])
-	c.draw_colored_polygon(p, Ui.FOAM); c.draw_circle(o, 12.5, Color(0.03, 0.17, 0.24))
+var pals: Button ## 朋友, with a number when somebody asked or wrote
+var _look := 2.0
+func _mail() -> void:
+	for c in pals.get_children(): if c.has_meta("dot"): c.queue_free()
+	if Net.mail() > 0: var d := Online.dot(Net.mail()); d.set_meta("dot", true); pals.add_child(d); d.position = Vector2(pals.custom_minimum_size.x - 34.0, -16.0)
+func _gear(c: Control) -> void: ## the wheel of a ship
+	var o := c.size * 0.5; var b := Color(0.03, 0.17, 0.24)
+	for i in 8: var d := Vector2.from_angle(i * TAU / 8.0 + TAU / 16.0); c.draw_line(o + d * 9.0, o + d * 37.0, Ui.FOAM, 6.0, true); c.draw_line(o + d * 36.0, o + d * 45.0, Ui.FOAM, 9.5, true); c.draw_circle(o + d * 45.5, 5.2, Ui.FOAM, true, -1, true)
+	c.draw_arc(o, 27.0, 0.0, TAU, 48, Ui.FOAM, 8.0, true); c.draw_arc(o, 27.0, 0.0, TAU, 48, Color(b, 0.55), 1.6, true); c.draw_circle(o, 11.0, Ui.FOAM, true, -1, true); c.draw_circle(o, 4.6, b, true, -1, true)
 func _grade(n: int) -> void: g = n; ring.set_grade(n); var c := Color(Db.RINGS[n - 1].a).lerp(Color(Db.RINGS[n - 1].b), 0.4); glow.light_color = c.lightened(0.15) if n not in [4, 15] else Color("#b98f3c") if n == 15 else Color("#6d64a8"); cap.text = "魚環第 %d 級　%s" % [n, Db.RINGS[n - 1].name] if Game.codex.ring.has(str(n)) else ""
 func _process(dt: float) -> void:
+	if Net.named(): _look -= dt; if _look < 0.0: _look = 45.0; Net.fetch_friends()
 	t += dt; var c := fmod(t, 6.0); var f := smoothstep(0.0, 0.9, c) * (1.0 - smoothstep(5.4, 6.0, c)); var n := pool[int(t / 6.0) % pool.size()]; if n != g and not hold: _grade(n)
 	if hold: f = 1.0
 	hero.position.y = -1.24 + sin(t * 0.8) * 0.05; hero.rotation.y = sin(t * 0.35) * 0.22; ring.position.y = hero.position.y - 0.12; ring.setp("fade", f * (0.72 if g == 1 else 0.92)); ring.setp("burst", clampf(c / 1.4, 0.0, 1.0) if c < 1.4 else 0.0); glow.light_energy = 2.4 * f; cap.modulate.a = f; ring.rotation.y = t * 0.05

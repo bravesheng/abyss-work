@@ -4,7 +4,7 @@ signal want(id: String)
 var player: Player
 var world: World
 var locked := false: set = _lock
-var b_fish: RoundBtn; var b_jump: RoundBtn; var b_run: RoundBtn; var b_pause: RoundBtn; var b_bag: RoundBtn; var b_dive: RoundBtn; var b_sub: RoundBtn; var b_home: RoundBtn; var b_dodge: RoundBtn; var hearts: Control; var _hurt := 0.0; var _home := 0.0; var clock: Control; var _ck := ""
+var b_fish: RoundBtn; var b_jump: RoundBtn; var b_run: RoundBtn; var b_pause: RoundBtn; var b_bag: RoundBtn; var b_dive: RoundBtn; var b_sub: RoundBtn; var b_home: RoundBtn; var b_dodge: RoundBtn; var b_mate: RoundBtn; var b_charm: RoundBtn; var _charm := 0.0; var _mail: Control; var hearts: Control; var _hurt := 0.0; var _home := 0.0; var clock: Control; var _ck := ""
 var btns: Array[RoundBtn] = []
 var pill: PanelContainer; var pill_l: Label; var ctx := {}
 var tug: ColorRect; var tug_box: Control; var tug_fish: Label; var tug_hint: Label
@@ -20,7 +20,7 @@ func setup(p: Player, w: World) -> void:
 	player = p; world = w; Ui.full(self); mouse_filter = Control.MOUSE_FILTER_IGNORE; process_mode = Node.PROCESS_MODE_ALWAYS
 	edge = ColorRect.new(); edge.material = Mats.make("ui_edge"); edge.mouse_filter = Control.MOUSE_FILTER_IGNORE; edge.visible = false; Ui.full(edge); add_child(edge)
 	_pad = Control.new(); _pad.mouse_filter = Control.MOUSE_FILTER_IGNORE; Ui.full(_pad); add_child(_pad); _pad.draw.connect(_draw_pad)
-	b_fish = _b("釣", 132); b_jump = _b("跳", 88); b_run = _b("跑", 88); b_pause = _b("", 62); b_bag = _b("背包", 62, 30); b_dive = _b("潛", 88); b_sub = _b("艇", 88); b_dive.visible = false; b_sub.visible = false; b_home = _b("回島", 62, 30); b_home.visible = false; b_dodge = _b("閃", 118); b_dodge.visible = false; clock = _canvas(_draw_clock); hearts = _canvas(_draw_hearts); Game.bitten.connect(func(_n: int) -> void: _hurt = 1.0)
+	b_fish = _b("釣", 132); b_jump = _b("跳", 88); b_run = _b("跑", 88); b_pause = _b("", 62); b_bag = _b("背包", 62, 30); b_dive = _b("潛", 88); b_sub = _b("艇", 88); b_dive.visible = false; b_sub.visible = false; b_home = _b("回島", 62, 30); b_home.visible = false; b_mate = _b("友", 62, 34); b_mate.visible = false; b_charm = _b("符", 62, 34); b_charm.visible = false; Net.friends_changed.connect(_post); b_dodge = _b("閃", 118); b_dodge.visible = false; clock = _canvas(_draw_clock); hearts = _canvas(_draw_hearts); Game.bitten.connect(func(_n: int) -> void: _hurt = 1.0)
 	cross = _canvas(_draw_cross); gauge = _canvas(_draw_gauge)
 	chart = ColorRect.new(); chart.size = Vector2(236, 236); chart.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(chart)
 	var ct := TextureRect.new(); ct.texture = Fx.soft("dot"); ct.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ct.size = chart.size; ct.material = Mats.make("ui_chart", {height_tex = Sea.tex}); ct.mouse_filter = Control.MOUSE_FILTER_IGNORE; ct.name = "T"; chart.color = Color.TRANSPARENT; chart.add_child(ct)
@@ -37,13 +37,16 @@ func setup(p: Player, w: World) -> void:
 func _b(t: String, r: float, fs := 0) -> RoundBtn: var b := RoundBtn.new(t, r, fs); add_child(b); btns.append(b); return b
 func _canvas(f: Callable) -> Control: var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; Ui.full(c); c.draw.connect(f); add_child(c); return c
 func _place() -> void:
-	var v := size; b_fish.at(Vector2(v.x - 335, v.y - 215)); b_jump.at(Vector2(v.x - 125, v.y - 165)); b_run.at(Vector2(v.x - 150, v.y - 372)); b_pause.at(Vector2(v.x - 92, 92)); b_bag.at(Vector2(v.x - 238, 92)); b_home.at(Vector2(v.x - 384, 92)); b_dodge.at(Vector2(255, v.y - 250))
+	var v := size; b_fish.at(Vector2(v.x - 335, v.y - 215)); b_jump.at(Vector2(v.x - 125, v.y - 165)); b_run.at(Vector2(v.x - 150, v.y - 372)); b_pause.at(Vector2(v.x - 92, 92)); b_bag.at(Vector2(v.x - 238, 92)); b_mate.at(Vector2(v.x - 384, 92)); b_home.at(Vector2(v.x - 530, 92)); b_charm.at(Vector2(v.x - 92, 238)); b_dodge.at(Vector2(255, v.y - 250))
 	chart.position = Vector2(28, 28); money.position = Vector2(284, 78); depth.position = Vector2(286, 140); buff.position = Vector2(286, 224); tug_box.position = Vector2(v.x * 0.5, v.y - 105); (edge.material as ShaderMaterial).set_shader_parameter("aspect", v.x / v.y); tip.size = Vector2(v.x, 50); tip.position = Vector2(0, v.y - 120)
 func _texts() -> void:
 	lv.queue_redraw(); money.text = "%s 元" % Db.cash(Game.s.money); var t := Game.step_text(); if t != step.text: step.text = t
 	if _money >= 0 and Game.s.money > _money: money.pivot_offset = Vector2(0, 30); var tw := create_tween(); tw.tween_property(money, "scale", Vector2.ONE * 1.25, 0.08); tw.tween_property(money, "scale", Vector2.ONE, 0.25)
 	_money = Game.s.money
 
+func _post() -> void: ## a number on 友 when somebody asked or wrote
+	if _mail: _mail.queue_free(); _mail = null
+	if Net.mail() > 0: _mail = Online.dot(Net.mail()); b_mate.add_child(_mail); _mail.position = Vector2(84, -6)
 # ---- API used by the player, fishing and diving
 func job() -> Variant: return player.dive if player.dive else player.fishing ## whoever owns the current 比力氣
 func stick() -> Vector2:
@@ -117,6 +120,10 @@ func _up(i: int, p: Vector2) -> void:
 		elif b == b_home: # asked twice, it sits next to the bag
 			Sfx.play("click"); if _home > 0.0: _home = 0.0; want.emit("home")
 			else: _home = 4.0; Game.toast.emit("再按一次「回島」，直接回到小島碼頭", "info")
+		elif b == b_charm:
+			Sfx.play("click"); if _charm > 0.0: _charm = 0.0; want.emit("charm")
+			else: _charm = 4.0; Game.toast.emit("再按一次「符」，往船頭方向瞬移 500～1000 公尺", "info")
+		elif b == b_mate: Sfx.play("click"); want.emit("friends")
 		elif b == b_pause: Sfx.play("click"); want.emit("pause")
 		elif b == b_bag: Sfx.play("click"); want.emit("bag")
 func _fish_btn() -> void:
@@ -133,6 +140,7 @@ func _key(k: int) -> void:
 		KEY_E: if not ctx.is_empty(): _act()
 		KEY_SHIFT: player.run = not player.run
 		KEY_B: want.emit("bag")
+		KEY_T: want.emit("friends")
 		KEY_G: if player.can_dive(): want.emit("dive")
 		KEY_H: if player.can_dive() and player.aboard and not Game.s.subs.is_empty(): want.emit("sub")
 
@@ -149,10 +157,13 @@ func _process(dt: float) -> void:
 	_hurt = maxf(0.0, _hurt - dt * 1.4); b_dodge.visible = fight and f.tug.danger; if b_dodge.visible: var hot: bool = f.tug.hit_in > 0.0; var ok: bool = hot and f.tug.hit_in <= Tug.SAFE; b_dodge.glow = 1.0 if ok else 0.0; b_dodge.modulate.a = 0.45 if f.tug.cool > 0.0 else 1.0; b_dodge.tint(Color("#fff0b0") if ok else (Color("#ff9a7a") if hot else Color(0.80, 0.94, 1.0)), Color(0.85, 0.42, 0.04, 0.92) if ok else (Color(0.55, 0.06, 0.05, 0.85) if hot else Color(0.02, 0.10, 0.15, 0.62)))
 	hearts.visible = (idle and (Game.s.hearts or Game.s.hp < Game.max_hp())) or b_dodge.visible; if hearts.visible: hearts.queue_redraw()
 	_home = maxf(0.0, _home - dt); b_home.visible = idle and player.away(); b_home.glow = 1.0 if _home > 0.0 else 0.0; if not b_home.visible: _home = 0.0
+	_charm = maxf(0.0, _charm - dt); b_mate.visible = idle and Net.named(); b_home.at(Vector2(size.x - (530.0 if Net.named() else 384.0), 92)); b_charm.visible = idle and dv == null and player.aboard and Game.s.charms > 0; b_charm.glow = 1.0 if _charm > 0.0 else 0.0
 	var ck := Game.clock_text(); clock.visible = idle; if ck != _ck: _ck = ck; clock.queue_redraw()
 	var can: bool = dv.armed() if dv else (player.aboard and Game.s.rod >= 0 and player.boat != null and Sea.depth(player.boat.position.x, player.boat.position.z) >= Fishing.MIN_DEPTH); b_fish.modulate.a = lerpf(b_fish.modulate.a, 1.0 if can or not idle else 0.55, 1.0 - exp(-dt * 8.0)); if dv: b_fish.glow = 1.0 if idle and not dv.aim.is_empty() else 0.0
 	elif not bite: b_fish.glow = 0.0
-	depth.text = _place_text(dv); buff.text = "%s　%d:%02d" % [Game.s.buff.name, int(Game.s.buff.left) / 60, int(Game.s.buff.left) % 60] if not Game.s.buff.is_empty() else ""; money.visible = idle; depth.visible = idle; buff.visible = idle
+	depth.text = _place_text(dv); buff.text = "%s　%d:%02d" % [Game.s.buff.name, int(Game.s.buff.left) / 60, int(Game.s.buff.left) % 60] if not Game.s.buff.is_empty() else ""; if Game.s.xp2 > 0.0: buff.text += ("\n" if buff.text != "" else "") + "雙倍經驗　%d:%02d" % [int(Game.s.xp2) / 60, int(Game.s.xp2) % 60]
+	if Game.rotten() > 0: buff.text += ("\n" if buff.text != "" else "") + "背包裡有東西爛掉了！"
+	buff.position.y = depth.position.y + depth.get_minimum_size().y + 4.0; money.visible = idle; depth.visible = idle; buff.visible = idle
 	tip.text = "" if dv and (dv.age > 9.0 or not idle) else (("按住「潛」往下、「浮」往上，準心對到生物就按「叉」" if dv.age < 5.0 else "游到垃圾或寶箱旁邊，會自動撿起來") if dv else ("等魚上鉤……再按一次「釣」可以收竿" if f.state == "wait" else ("有魚上鉤！快按「釣」" if f.state == "bite" else ""))); tip.position.y = size.y - (272.0 if dv else 120.0)
 	tug_box.visible = fight; cross.visible = dv != null; gauge.visible = dv != null; if dv: cross.queue_redraw(); gauge.queue_redraw()
 	if fight:
@@ -160,10 +171,10 @@ func _process(dt: float) -> void:
 		var bite_: bool = f.tug.hit_in > 0.0; tug_hint.text = ("快按「閃」！" if f.tug.hit_in <= Tug.SAFE else "牠要咬過來了……") if bite_ else "沉甸甸的……好像不是魚" if not Db.FISH.has(f.sp) else "%s在衝刺，頂住！" % Db.FISH[f.sp].name if f.surge > 0.0 else ("力氣差太多了，拚命點！" if f.tug.edge() > 1.5 else "連續點擊螢幕！"); tug_hint.scale = Vector2.ONE * (1.0 + 0.05 * sin(f.t * 14.0) + _k * 0.06); tug_hint.add_theme_color_override("font_color", Color("#ff7a5c") if bite_ else (Color("#ffb08a") if f.surge > 0.0 else Color.WHITE))
 	if bite: (edge.material as ShaderMaterial).set_shader_parameter("k", minf(1.0, f.t * 6.0)); var p := player.cam.unproject_position(f.bob.global_position + Vector3(0, 0.45, 0)); bang.position = p - Vector2(100, 210); bang.scale = Vector2.ONE * (minf(1.0, f.t * 7.0) + 0.10 * absf(sin(f.t * 13.0))); bang.rotation = sin(f.t * 22.0) * 0.06
 	else: var pk: float = smoothstep(0.3, 1.0, dv.press) * (0.8 + 0.2 * sin(dv.age * 6.0)) if dv else 0.0; pk = maxf(pk, _hurt * 1.5); edge.visible = pk > 0.01; if edge.visible: (edge.material as ShaderMaterial).set_shader_parameter("k", pk)
-	var pp := player.global_position; var far := smoothstep(300.0, 1300.0, Vector2(pp.x, pp.z).length()); var want_z := 230.0 if dv else (lerpf(340.0, 900.0, far) if player.aboard else 170.0); var z: float = lerpf(marks.get_meta("z", want_z), want_z, 1.0 - exp(-dt * 2.0)); marks.set_meta("z", z); var cm: ShaderMaterial = chart.get_node("T").material; cm.set_shader_parameter("center", Vector2(pp.x, pp.z)); cm.set_shader_parameter("span", z); var bl := smoothstep(1790.0, 1870.0, dv.depth()) if dv else world.dead; marks.set_meta("blind", bl); cm.set_shader_parameter("blind", bl); chart.visible = idle; marks.queue_redraw(); _pad.queue_redraw()
+	var pp := player.global_position; var far := smoothstep(300.0, 1300.0, Vector2(pp.x, pp.z).length()); var want_z := 230.0 if dv else (lerpf(340.0, 900.0, far) if player.aboard else 170.0); var z: float = lerpf(marks.get_meta("z", want_z), want_z, 1.0 - exp(-dt * 2.0)); marks.set_meta("z", z); var cm: ShaderMaterial = chart.get_node("T").material; cm.set_shader_parameter("center", Vector2(pp.x, pp.z)); cm.set_shader_parameter("span", z); var bl := smoothstep(1790.0, 1870.0, dv.depth()) * (1.0 - smoothstep(3170.0, 3260.0, dv.depth())) if dv else world.dead; marks.set_meta("blind", bl); cm.set_shader_parameter("blind", bl); chart.visible = idle; marks.queue_redraw(); _pad.queue_redraw()
 func _place_text(dv: Dive) -> String:
 	if dv: return "%s　海底 %d 公尺" % [Db.LAYERS[Db.layer_of(dv.depth())].short, int(-Sea.floor_y(dv.pos.x, dv.pos.z))]
-	if not player.aboard: return "小島渡劫臺" if player.near(World.ALTAR, 5.0) else ("獵魚公會" if player.near(World.GUILD, 6.5) else ("水族館" if Game.s.aqua and player.near(World.AQUA, 7.5) else "近海區小島"))
+	if not player.aboard: return "小島渡劫臺" if player.near(World.ALTAR, 5.0) else ("獵魚公會" if player.near(World.GUILD, 6.5) else ("水族館" if world._aq > 0 and player.near(World.AQUA, 7.5) else ("壽司店" if world._su >= 0 and player.near(World.SUSHI, 6.5) else ("%s的島" % Crew.host_name() if Crew.visiting() else "近海區小島"))))
 	return "%s　水深 %d 公尺" % [Db.LAYERS[world.layer].short, int(Sea.depth(player.global_position.x, player.global_position.z))] + ("\n離岸太遠，航速剩 %d%%" % int(player.boat.pace * 100.0) if player.boat.pace < 0.97 else "")
 func _draw_lv() -> void: ## 人物等級
 	var t := Game.lv_text(); var k := clampf(Game.s.xp / float(Db.xp_need(Game.s.lv)), 0.0, 1.0); var w := Ui.bold().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x; var x := 286.0 + w + 18.0
@@ -186,7 +197,7 @@ func _draw_hearts() -> void: ## 愛心: under the clock, or above the bar while 
 		var c := at + Vector2(i * st, 0); var k := r * (1.0 + (0.5 * _hurt if i == hp else 0.0)); hearts.draw_colored_polygon(heart(c, k + 5.0), Color(0, 0.05, 0.08, 0.72)); hearts.draw_colored_polygon(heart(c, k), Color("#ff4a5e") if i < hp else (Color("#ffffff") if i == hp and _hurt > 0.55 else Color(0.35, 0.42, 0.46, 0.75)))
 		if i < hp: hearts.draw_circle(c + Vector2(-k * 0.42, -k * 0.34), k * 0.17, Color(1, 1, 1, 0.75), true, -1, true)
 	if not fight or job().tug == null: return
-	var tg: Tug = job().tug; if tg.boss(): for i in int(Db.FISH[tg.sp].boss): var q := Vector2(size.x * 0.5 + (i - 1) * 44.0, size.y - 318.0); var on := i < tg.segs; var dm := PackedVector2Array([q + Vector2(0, -15), q + Vector2(12, 0), q + Vector2(0, 15), q + Vector2(-12, 0)]); hearts.draw_colored_polygon(dm, Color("#ff5a3c") if on else Color(0.2, 0.25, 0.28, 0.8)); dm.append(dm[0]); hearts.draw_polyline(dm, Color.WHITE, 2.5, true)
+	var tg: Tug = job().tug; if tg.boss(): for i in int(Db.FISH[tg.sp].boss): var q := Vector2(size.x * 0.5 + (i - (int(Db.FISH[tg.sp].boss) - 1) * 0.5) * 44.0, size.y - 318.0); var on := i < tg.segs; var dm := PackedVector2Array([q + Vector2(0, -15), q + Vector2(12, 0), q + Vector2(0, 15), q + Vector2(-12, 0)]); hearts.draw_colored_polygon(dm, Color("#ff5a3c") if on else Color(0.2, 0.25, 0.28, 0.8)); dm.append(dm[0]); hearts.draw_polyline(dm, Color.WHITE, 2.5, true)
 	if tg.hit_in > 0.0: var c := b_dodge.center(); var u := clampf(tg.hit_in / Tug.WARN, 0.0, 1.0); var ok := tg.hit_in <= Tug.SAFE; hearts.draw_arc(c, b_dodge.r * (1.0 + 1.5 * u), 0.0, TAU, 64, Color("#ffe27a") if ok else Color("#ff5a3c"), 11.0 if ok else 7.0, true); hearts.draw_arc(c, b_dodge.r * (1.0 + 1.5 * Tug.SAFE / Tug.WARN), 0.0, TAU, 64, Color(1, 1, 1, 0.45), 3.0, true)
 func _draw_gauge() -> void: ## 水壓: how deep we are against what the body or the hull can take
 	var dv := player.dive; if dv == null or dv.state != "idle": return
@@ -214,9 +225,13 @@ func _draw_marks() -> void:
 		for s: Dictionary in player.fishing.shoals: var q: Vector2 = put.call(s.node.position); if q.length() < rad - 1.0: marks.draw_circle(c + q, 5.0, Color("#ffe27a"), true, -1, true)
 	for b in world.buoys: var q: Vector2 = put.call(b.position); if q.length() < rad - 1.0: marks.draw_circle(c + q, 5.0, Ui.RED, true, -1, true)
 	var h: Vector2 = c + put.call(Vector3(0, 0, World.DOCK_Z + 8.0)); marks.draw_circle(h, 11.0, Ui.PAPER, true, -1, true); marks.draw_circle(h, 11.0, Ui.INK, false, 2.5, true); marks.draw_rect(Rect2(h - Vector2(4, 4), Vector2(8, 8)), Ui.INK)
-	if Game.s.house > 0: var ho: Vector2 = put.call(World.HOUSE); if ho.length() < rad - 1.0: ho += c; var hp := PackedVector2Array([ho + Vector2(-9, 8), ho + Vector2(-9, -2), ho + Vector2(0, -11), ho + Vector2(9, -2), ho + Vector2(9, 8)]); marks.draw_colored_polygon(hp, Color("#ffcf7a")); hp.append(hp[0]); marks.draw_polyline(hp, Ui.INK, 2.5, true)
+	if world._built > 0: var ho: Vector2 = put.call(World.HOUSE); if ho.length() < rad - 1.0: ho += c; var hp := PackedVector2Array([ho + Vector2(-9, 8), ho + Vector2(-9, -2), ho + Vector2(0, -11), ho + Vector2(9, -2), ho + Vector2(9, 8)]); marks.draw_colored_polygon(hp, Color("#ffcf7a")); hp.append(hp[0]); marks.draw_polyline(hp, Ui.INK, 2.5, true)
 	var lu := player.fishing.lure; if lu and lu.state != "none": var lp: Vector2 = c + put.call(lu.position); marks.draw_circle(lp, 8.0 + 2.5 * sin(Sea.time * 5.0), Color("#ff5a5a") if lu.state == "trap" else Color("#f4fbff"), true, -1, true); marks.draw_circle(lp, 13.0, Color(1, 1, 1, 0.6), false, 2.0, true)
-	for q: Array in [[World.GUILD, "會", Color("#ffd98a"), true], [World.AQUA, "館", Color("#9fe8ff"), Game.s.aqua]]: var gp: Vector2 = put.call(q[0]); if q[3] and gp.length() < rad - 8.0: gp += c; marks.draw_circle(gp, 13.0, q[2], true, -1, true); marks.draw_circle(gp, 13.0, Ui.INK, false, 2.0, true); marks.draw_string(Ui.bold(), gp + Vector2(-9, 7), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Ui.INK)
+	for q: Array in [[World.GUILD, "會", Color("#ffd98a"), true], [World.AQUA, "館", Color("#9fe8ff"), world._aq > 0], [World.SUSHI, "壽", Color("#ffb0a0"), world._su >= 0]]: var gp: Vector2 = put.call(q[0]); if q[3] and gp.length() < rad - 8.0: gp += c; marks.draw_circle(gp, 13.0, q[2], true, -1, true); marks.draw_circle(gp, 13.0, Ui.INK, false, 2.0, true); marks.draw_string(Ui.bold(), gp + Vector2(-9, 7), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Ui.INK)
 	var al: Vector2 = put.call(World.ALTAR); if al.length() < rad - 1.0: al += c; marks.draw_colored_polygon(PackedVector2Array([al + Vector2(0, -10), al + Vector2(8, 0), al + Vector2(0, 10), al + Vector2(-8, 0)]), Color("#7feaff")); marks.draw_polyline(PackedVector2Array([al + Vector2(0, -10), al + Vector2(8, 0), al + Vector2(0, 10), al + Vector2(-8, 0), al + Vector2(0, -10)]), Ui.INK, 2.5, true)
+	if world.trench and Vector2(pp.x, pp.z).length() > Sea.DEAD - 200.0 and marks.get_meta("blind", 0.0) < 0.5: # merchants and bell towers, the nearest ones stay on the rim
+		for i in Trench.SELLERS: var w := Trench.seller_at(i); if w.distance_to(Vector3(pp.x, 0, pp.z)) < 900.0: var q: Vector2 = c + put.call(w); marks.draw_circle(q, 12.0, Color("#8affb0"), true, -1, true); marks.draw_circle(q, 12.0, Ui.INK, false, 2.0, true); marks.draw_string(Ui.bold(), q + Vector2(-9, 7), "商", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Ui.INK)
+		for i in Trench.TOWERS: var w := Trench.tower_at(i); if w.distance_to(Vector3(pp.x, 0, pp.z)) < 900.0: var q: Vector2 = c + put.call(w); marks.draw_colored_polygon(PackedVector2Array([q + Vector2(0, -12), q + Vector2(9, 9), q + Vector2(-9, 9)]), Color("#ffb04a") if world.trench.left > 0.0 and world.trench.ringing == i else Color("#c9a24a")); marks.draw_circle(q + Vector2(0, 10), 3.5, Ui.INK, true, -1, true)
 	if player.boat and (not player.aboard or player.dive): var q: Vector2 = c + put.call(player.boat.position); marks.draw_circle(q, 6.0, Ui.AQUA, true, -1, true); marks.draw_circle(q, 6.0, Ui.PAPER, false, 2.0, true)
+	for id: int in Crew.mates: var m: Mate = Crew.mates[id]; if is_instance_valid(m) and m._seen: var q: Vector2 = c + put.call(m.at()); marks.draw_circle(q, 13.0, Color("#8affb8"), true, -1, true); marks.draw_circle(q, 13.0, Ui.INK, false, 2.0, true); marks.draw_string(Ui.bold(), q + Vector2(-9, 7), str(m.info.name).left(1), HORIZONTAL_ALIGNMENT_CENTER, 18, 17, Ui.INK)
 	var a := player.dive._face if player.dive else (player.boat.yaw if player.aboard else player.face); var f := Vector2(-sin(a), -cos(a)); var s := Vector2(-f.y, f.x); var tri := PackedVector2Array([c + f * 17.0, c - f * 11.0 + s * 11.0, c - f * 5.0, c - f * 11.0 - s * 11.0]); marks.draw_colored_polygon(tri, Color("#ff5a3c")); tri.append(tri[0]); marks.draw_polyline(tri, Color.WHITE, 2.5, true)

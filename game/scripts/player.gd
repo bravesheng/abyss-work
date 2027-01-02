@@ -63,16 +63,23 @@ func context() -> Dictionary: ## the single contextual action offered by the HUD
 	if dive: return {id = "surface", text = "回到船上" if aboard else "回到水面"} if dive.state == "idle" else {}
 	if fishing.state != "idle": return {}
 	if aboard:
+		var m := world.trench.near_seller(boat.position, Trench.TRADE + boat.half() * 0.6) if world.trench else -1; if m >= 0: return {id = "trade", text = "和海上商人交易", at = m}
 		if near(World.MOOR, 6.5) or Sea.depth(boat.position.x, boat.position.z) < 1.35: return {id = "leave", text = "上岸"}
 		return {}
 	if boat and near(boat.position, boat.half() + 2.1): return {id = "board", text = "上船"}
 	if boat and near(Vector3(0, 0, World.DOCK_Z + 14.0), 4.0): return {id = "call", text = "把船拉回碼頭"}
 	if near(World.STALL, 4.6): return {id = "shop", text = "和商人交談"}
 	if near(World.ALTAR, 2.5) and global_position.y > World.ALTAR.y - 0.6: return {id = "altar", text = "渡劫"}
-	if near(World.DOOR, 2.7) and absf(global_position.y - World.DOOR.y) < 1.6: return {id = "house", text = "回家" if Game.s.house > 0 else "看看空地"}
+	if Crew.visiting(): # the buildings belong to somebody else
+		for q: Array in [[World.DOOR, 2.7, world._built > 0, "房子"], [World.aqua_door(), 2.6, world._aq > 0, "水族館"], [World.SUSHI, 4.2, world._su >= 0, "壽司店"]]: if q[2] and near(q[0], q[1]): return {id = "look", text = "%s的%s" % [Crew.host_name(), q[3]]}
+	elif near(World.DOOR, 2.7) and absf(global_position.y - World.DOOR.y) < 1.6: return {id = "house", text = "回家" if Game.s.house > 0 else "看看空地"}
 	if near(World.desk(), 2.3) and absf(global_position.y - World.GUILD.y) < 1.6: return {id = "guild", text = "接任務"}
 	if near(World.reborn_at(), 2.8) and absf(global_position.y - World.GUILD.y) < 1.8: return {id = "reborn", text = "重生臺"}
-	if near(World.aqua_door(), 2.6) or (not Game.s.aqua and near(World.AQUA, 4.6)): return {id = "aqua", text = "水族館" if Game.s.aqua else "看看空地"}
+	if not Crew.visiting() and near(World.aqua_door(), 2.6) or not Crew.visiting() and (not Game.s.aqua and near(World.AQUA, 4.6)): return {id = "aqua", text = "水族館" if Game.s.aqua else "看看空地"}
+	if not Crew.visiting() and absf(global_position.y - World.SUSHI.y) < 1.6:
+		var l: int = Game.s.shop.lv; var q := (global_position - World.SUSHI).rotated(Vector3.UP, -World.SUSHI_ROT)
+		if l < 0 and near(World.SUSHI, 5.0): return {id = "sushi", text = "看看空地"}
+		if l >= 0 and absf(q.z - 0.73) < 1.9 and absf(q.x) < 4.4: return {id = "serve", text = "上菜"} if q.x < 2.2 and not Game.waiting().is_empty() and Game.plates() > 0 else {id = "sushi", text = "壽司店"}
 	if near(World.CAMP, 2.9): return {id = "cook", text = "煮魚"}
 	return {}
 func act(id: String) -> void:
@@ -87,7 +94,9 @@ func act(id: String) -> void:
 				var o := -Vector3(boat.position.x, 0, boat.position.z).normalized(); var p := boat.position
 				for i in 60: p += o * 0.35; if Sea.depth(p.x, p.z) < 0.1: break
 				global_position = Vector3(p.x, Sea.ground(p.x, p.z) + 0.15, p.z)
-		"shop", "cook", "altar", "house", "guild", "reborn", "aqua": hud.open_panel(id)
+		"shop", "cook", "altar", "house", "guild", "reborn", "aqua", "sushi", "trade": hud.open_panel(id)
+		"look": Game.toast.emit("這是%s蓋的。你自己的在自己的島上" % Crew.host_name(), "info")
+		"serve": var n := Game.serve(); if n > 0: Sfx.play("serve"); Sfx.play("coin", 0.7); hud.pop("＋%s 元" % Db.cash(n)); rig.kick = 1.0
 func _physics_process(dt: float) -> void:
 	if aboard or dive or trial: return
 	var st := hud.stick(); var b := Basis(Vector3.UP, yaw); var dir := b * Vector3(st.x, 0, st.y); var k := minf(st.length(), 1.0); var dep := Sea.depth(position.x, position.z); var surf := Sea.height(position.x, position.z)
@@ -108,7 +117,7 @@ func _physics_process(dt: float) -> void:
 		_step += dt * (5.5 + sp * 1.15) / PI
 		if _step > 1.0: _step -= 1.0; Sfx.play("step_wood" if absf(position.x) < 1.2 and position.z > World.DOCK_Z - 0.5 else ("step_water" if position.y < 0.05 else ("step_sand" if position.y < 1.5 else "step_grass")), 0.55)
 func _process(dt: float) -> void:
-	tag.visible = (Game.s.turns > 0 or Net.named()) and not hud.telling() and trial == null and dive == null and fishing.state == "idle"
+	tag.visible = (Game.s.turns > 0 or Net.named()) and not hud.telling() and trial == null and dive == null and fishing.state == "idle" and cam.global_position.distance_squared_to(global_position + Vector3(0, 1.5, 0)) > 5.0
 	if trial: _rings(dt); return
 	var lk := hud.take_look(); yaw = wrapf(yaw - lk.x * 0.0042, -PI, PI); pitch = clampf(pitch - lk.y * 0.0032, -1.05 if dive == null else -1.35, 0.42 if dive == null else 1.15)
 	if dive:
@@ -129,7 +138,7 @@ func _camera(dt: float) -> void:
 		want = head - f * (3.0 + k3 - pull * 0.25) - r * (1.15 if not tall else 0.55) + Vector3(0, 0.80 + k3 * 0.4 if not tall else 1.45, 0); look = head + f * 4.2 - r * 0.62 + Vector3(0, -0.42, 0); fov = 58.0 - pull * 3.0
 		if fishing.state == "fight": want += Vector3(sin(Sea.time * 31.0), cos(Sea.time * 27.0), 0) * 0.012 * pull
 	else:
-		var dist := (3.2 + boat.half() * 2.0) if aboard else 4.3; var up := (0.3 + boat.half() * 0.32) if aboard else 0.12; var q := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch); look = head + Vector3(0, up, 0); var d := q * Vector3(0, 0, 1)
+		var dist := (3.2 + boat.half() * 2.0) if aboard else 4.3; var up := (0.3 + boat.half() * 0.32) if aboard else 0.12; var q := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch); look = head + Vector3(0, up + (0.0 if aboard else 0.62 * smoothstep(3.4, 1.4, _dist)), 0); var d := q * Vector3(0, 0, 1) # pushed close by a wall: look over the hat
 		if not aboard:
 			var rq := PhysicsRayQueryParameters3D.create(look, look + d * (dist + 0.3)); rq.exclude = [get_rid()]; var h := get_world_3d().direct_space_state.intersect_ray(rq); if h: dist = maxf(0.9, look.distance_to(h.position) - 0.3)
 		_dist = minf(dist, lerpf(_dist, dist, 1.0 - exp(-dt * 4.0))) if not aboard else lerpf(_dist, dist, 1.0 - exp(-dt * 3.0)); want = look + d * _dist

@@ -21,8 +21,8 @@ func _ready() -> void:
 	Game.dawn.connect(func() -> void: if Game.active and trial == null: _toast("天亮了，商人換了一批新的渡劫果", "info"))
 	Game.leveled.connect(func(n: int) -> void: if Game.active: Sfx.play("levelup"); _toast("升到 LV %d：力氣 +%d%%，耐壓 +%d 公尺" % [n, int(Db.LV_PULL), int(Db.LV_DEPTH)], "good"))
 	Game.job_moved.connect(func(q: Dictionary) -> void: if q.got >= q.n: Sfx.play("quest"); _toast("任務完成：%s。回公會領獎" % Db.job_text(q), "good") else: _toast("任務：%s（%d／%d）" % [Db.job_text(q), q.got, q.n], "info"))
-	Game.fainted.connect(_faint); Game.toast.connect(_toast); get_tree().paused = false
-	Net.won.connect(_won)
+	Game.use_charm.connect(func() -> void: _want.call_deferred("charm")); Game.fainted.connect(_faint); Game.toast.connect(_toast); get_tree().paused = false
+	Net.won.connect(_won); Crew.spoke.connect(_spoke); Crew.kicked.connect(func(why: String) -> void: Game.toast.emit(why, "bad"); Sfx.play("lost", 0.6))
 	if not Dev.args.has("shot"): show_title()
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_WM_GO_BACK_REQUEST: back()
@@ -45,19 +45,21 @@ func _fade(to: float, d := 0.35) -> void: var tw := create_tween(); tw.tween_pro
 
 func show_title() -> void:
 	busy = true; fade.mouse_filter = Control.MOUSE_FILTER_STOP; load_l.text = "準備中……"; await _fade(1.0, 0.3 if world else 0.0); for i in 2: await get_tree().process_frame
-	if world: Game.save_game(); Net.push(); Game.active = false; hud.queue_free(); player.queue_free(); world.queue_free(); hud = null; player = null; world = null; await get_tree().process_frame
+	if world: Crew.stop(); Game.save_game(); Net.push(); Game.active = false; hud.queue_free(); player.queue_free(); world.queue_free(); hud = null; player = null; world = null; await get_tree().process_frame
 	else: Net.load_slot(maxi(1, Game.latest()))
 	title = Title.new(); add_child(title); title.chosen.connect(_title_pick); for i in 6: await get_tree().process_frame
 	load_l.text = ""; await _fade(0.0, 0.8); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; busy = false
 	if not Net.online: Net.fetch_news()
-	if not Net.told: Net.told = true; if book == null: open(Online.News.new())
+	if not Net.told and book == null: open(Online.News.new()) ## 每次進入遊戲都會跳出來
 func _title_pick(id: String) -> void:
 	if busy or book: return
+	_next = {}
 	match id:
 		"start": _go(Net.slot)
 		"save": var b := Books.Saves.new(); b.chosen.connect(func(i: int) -> void: b.close(); await b.closed; _go(i)); open(b)
 		"codex": open(Books.Codex.new())
 		"board": open(Online.Board.new())
+		"friends": _friends()
 		"settings": var b := Books.Pause.new(); b.in_game = false; b.title = "設定"; b.act.connect(_account); open(b)
 func _account(id: String) -> void: ## 設定: 取名字, 改名字, 改密碼
 	var p := book; book = null; p.close(); await p.closed; var b := Online.Name.new(); b.mode = id; open(b); await b.closed; if title and book == null: _title_pick("settings")
@@ -82,7 +84,8 @@ func enter(slot: int) -> void:
 	load_l.text = ""; await _fade(0.0, 0.7); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; busy = false; Quality.settle();
 	if OS.is_debug_build(): print("ENTER %d ms" % (Time.get_ticks_msec() - t0))
 	if Game.gift != "": hud.banner("老玩家禮物", Game.gift); Game.gift = ""; Sfx.play("ascend"); Game.save_game()
-	else: hud.banner("第一層　近海區", "水深 0～200 公尺")
+	elif _next.is_empty(): hud.banner("第一層　近海區", "水深 0～200 公尺")
+	if not _next.is_empty(): var f := _next; _next = {}; _visit(f)
 func _meet() -> bool: ## the save in the cloud and the one here. false: back to the title
 	load_l.text = "連線中……"; var r := await Net.check(); load_l.text = "出海準備中……"
 	match r:
@@ -110,9 +113,37 @@ func _want(id: String) -> void:
 		"guild": open(Books.Guild.new())
 		"reborn": var b := Books.Reborn.new(); b.go_on.connect(_rebirth); open(b)
 		"aqua": var b := Books.Aqua.new(); b.built.connect(_aqua_built); open(b)
+		"friends": _friends()
 		"home": _home()
+		"charm": _warp()
+		"trade": var i := world.trench.near_seller(player.global_position, 30.0); if i >= 0: var b := Books.Trader.new(); b.at = i; Sfx.play("trader"); open(b)
+		"sushi": var b := Books.Sushi.new(); b.built.connect(_sushi_built); open(b)
 		"dive": _dive(-1)
 		"sub": _dive(Game.s.sub)
+var _next := {} ## the friend whose island comes after the loading screen
+func _friends() -> void:
+	var b := Online.Friends.new(); b.join.connect(_join); b.go_home.connect(_go_home); b.need_name.connect(func() -> void: if title: b.close(); await b.closed; _account("new") else: Game.toast.emit("回到標題，按左上角的舵柄取名字", "info")); open(b)
+func _spoke(id: int, nm: String, text: String) -> void:
+	if book is Online.Friends and book.mode == "chat" and int(book.who.id) == id: return
+	for f: Dictionary in Net.friends: if f.id == id: f.unread = int(f.unread) + 1
+	Net.friends_changed.emit(); Game.toast.emit("%s：%s" % [nm, text if text.length() < 34 else text.left(32) + "…"], "info"); Sfx.play("message")
+func _join(f: Dictionary) -> void: ## 加入: to the island of a friend, from the title or from the own one
+	if busy: return
+	var b := book; b.close(); await b.closed; if title: _next = f; _go(Net.slot); return
+	_visit(f)
+func _visit(f: Dictionary) -> void:
+	if busy or hud == null: return
+	busy = true; hud.locked = true; load_l.text = "前往%s的島……" % f.name; await _fade(1.0, 0.4); if player.dive: player.home()
+	Crew.leave(); var e := await Crew.visit(f); if hud == null: return
+	if e == "": player.home()
+	load_l.text = ""; hud.locked = false; for i in 6: await get_tree().process_frame
+	busy = false; Quality.settle(); await _fade(0.0, 0.6)
+	if e != "": Game.toast.emit(e, "bad"); Sfx.play("deny"); return
+	Sfx.play("join"); hud.banner("%s的島" % f.name, "一起出海吧")
+func _go_home() -> void:
+	if busy: return
+	busy = true; var b := book; b.close(); await b.closed; hud.locked = true; await _fade(1.0, 0.3); Crew.leave(); player.home(); for i in 6: await get_tree().process_frame
+	hud.locked = false; busy = false; Quality.settle(); Game.toast.emit("回到自己的島了", "good"); await _fade(0.0, 0.5)
 func _home() -> void:
 	if not player.away(): return
 	busy = true; hud.locked = true; await _fade(1.0, 0.3); player.home(); for i in 4: await get_tree().process_frame
@@ -124,6 +155,23 @@ func _aqua_built() -> void:
 	busy = true; var b := book; b.close(); await b.closed; var d := World.AQUA - player.global_position; player.yaw = atan2(-d.x, -d.z); player.pitch = 0.05; await get_tree().create_timer(0.35).timeout; busy = false; if world == null: return
 	if not Game.build_aqua(): return
 	Sfx.play("build"); hud.banner("水族館開張了", "把背包裡的魚放進去，大家都看得到"); if Game.settings.vibrate: Input.vibrate_handheld(150)
+func _sushi_built() -> void:
+	busy = true; var b := book; b.close(); await b.closed; var p := player.global_position; var inside := p.distance_to(World.SUSHI) < 6.5
+	if inside: hud.locked = true; await _fade(1.0, 0.25); player.global_position = World.at_sushi(Vector3(1.5, 0.3, -9.0)); player.global_position.y = Sea.ground(player.global_position.x, player.global_position.z) + 0.2; player._snap = true
+	var d := World.SUSHI - player.global_position; player.yaw = atan2(-d.x, -d.z); player.pitch = 0.02; for i in 4: await get_tree().process_frame
+	if inside: hud.locked = false; await _fade(0.0, 0.3)
+	busy = false; if world == null or not Game.build_shop(): return
+	Sfx.play("build"); hud.banner("%s開張了" % Db.SUSHI[Game.s.shop.lv].name, "座位 %d 個，師傅最多 %d 位" % [Db.seats(Game.s.shop.lv), Db.staff_max(Game.s.shop.lv)]); if Game.settings.vibrate: Input.vibrate_handheld(150)
+func _warp() -> void: ## 瞬移符籙: 500 to 1000 metres towards the bow
+	if not player.aboard or player.dive or player.fishing.state != "idle": Game.toast.emit("要在船上、沒有在釣魚的時候才能用", "bad"); Sfx.play("deny"); return
+	if Game.s.charms < 1: Game.toast.emit("沒有瞬移符籙了", "bad"); Sfx.play("deny"); return
+	var b := player.boat; var f := b.fwd(); var want := randf_range(Db.WARP[0], Db.WARP[1]); var got := 0.0; var n := want
+	while n > 60.0: # the farthest place on that line where a hull can float
+		var q := b.position + f * n; if Vector2(q.x, q.z).length() < Sea.EDGE - 12.0 and Sea.depth(q.x, q.z) > 8.0: got = n; break
+		n -= 20.0
+	if got < 60.0: Game.toast.emit("這個方向沒有海可以去，先把船頭轉過來", "bad"); Sfx.play("deny"); return
+	Game.s.charms -= 1; busy = true; hud.locked = true; Sfx.play("warp"); fade.color = Color(0.75, 1.0, 0.86); await get_tree().create_timer(1.35).timeout; await _fade(1.0, 0.12); b.position += f * got; b.vel = f * 6.0; player._snap = true; world._tick_now(); for i in 6: await get_tree().process_frame
+	hud.locked = false; busy = false; Quality.settle(); Game.changed.emit(); Game.save_game(); Game.toast.emit("瞬移了 %d 公尺" % int(got), "good"); await _fade(0.0, 0.5); fade.color = Color(0.012, 0.04, 0.07)
 func _rebirth() -> void: ## 重生: step onto the altar, light, and start again one 轉 higher
 	busy = true; var b := book; b.close(); await b.closed; hud.locked = true; var at := World.reborn_at(); player.velocity = Vector3.ZERO; player.global_position = at + Vector3(0, 0.55, 0); player.face = World.GUILD_ROT; player.yaw = World.GUILD_ROT + PI + 0.25; player.pitch = -0.12; player._snap = true; Sfx.play("reborn"); await get_tree().create_timer(2.35).timeout; if world == null: return
 	world.rebirth_fx(); Game.rebirth(); fade.color = Color(0.90, 0.97, 1.0); fade.modulate.a = 0.9; if Game.settings.vibrate: Input.vibrate_handheld(500)
@@ -152,6 +200,7 @@ func _surface(why: String) -> void:
 	await _fade(1.0, 0.3); player.end_dive(); for i in 3: await get_tree().process_frame
 	hud.locked = false; busy = false; Quality.settle(); await _fade(0.0, 0.4)
 func _landed(f: Dictionary) -> void:
+	Crew.caught(f)
 	catching = CatchView.new(); hud.locked = true; hud.visible = false; Game.hold = true; get_viewport().disable_3d = true; Quality.busy = true; var L := CanvasLayer.new(); L.layer = 5; add_child(L); L.add_child(catching); catching.setup(f)
 	catching.done.connect(func() -> void:
 		await _fade(1.0, 0.18); get_viewport().disable_3d = false; L.queue_free(); catching = null; hud.locked = false; hud.visible = true; Game.hold = false; Quality.busy = false; Quality.settle(); await _fade(0.0, 0.25))
